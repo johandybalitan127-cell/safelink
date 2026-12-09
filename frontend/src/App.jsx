@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
+import Login3DBackground from './components/Login3DBackground';
 
 export default function App() {
   const { user, login, logout, updateUser } = useAuth();
@@ -1415,100 +1416,179 @@ export default function App() {
               
               {/* ---------------- 01 LOGIN (RF-02) ---------------- */}
               {activeScreen === '01 Login' && (
-                <div className="max-w-md mx-auto my-auto pt-4 sm:pt-8 space-y-6">
-                  <div className="text-center space-y-2">
-                    <img
-                      src="/logo.png"
-                      alt="SafeLink AI - Navega Segura, Evita Estafas"
-                      className="h-24 w-auto mx-auto object-contain rounded-2xl bg-white/95 p-2 shadow-md"
-                    />
-                    <h1 className="text-2xl sm:text-3xl font-bold text-text-main">Login</h1>
-                    <p className="text-xs font-mono text-lavender">Acceso seguro</p>
-                    <p className="text-xs text-text-muted">Protege tu identidad digital</p>
-                  </div>
+                <div className="relative min-h-[calc(100vh-10rem)] flex items-center justify-center py-4 sm:py-8">
+                  <Login3DBackground />
+                  <div className="relative z-10 w-full max-w-5xl mx-auto">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden bg-bg-card border border-border-card shadow-2xl">
+                    {/* Panel izquierdo: Marca e identidad SafeLink AI */}
+                    <div className="lg:col-span-5 relative bg-gradient-to-br from-[#2E0E4F] via-[#4C1D75] to-[#7E22CE] text-white p-8 sm:p-10 flex flex-col justify-between overflow-hidden">
+                      <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-[#DB2777]/25 blur-3xl pointer-events-none" />
+                      <div className="absolute -bottom-20 -left-16 w-64 h-64 rounded-full bg-purple-400/20 blur-3xl pointer-events-none" />
 
-                  {authMsg.text && (
-                    <div className={`p-3 rounded-xl text-xs font-mono border ${
-                      authMsg.isError ? 'bg-alert/10 border-alert/30 text-alert' : 'bg-safe/10 border-safe/30 text-safe'
-                    }`}>
-                      {authMsg.text}
-                    </div>
-                  )}
+                      <div className="relative z-10 space-y-6">
+                        <div className="inline-flex items-center gap-3 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-3.5 py-2">
+                          <img
+                            src="/logo.png"
+                            alt="SafeLink AI - Navega Segura, Evita Estafas"
+                            className="h-9 w-auto object-contain rounded-lg bg-white/95 p-0.5"
+                          />
+                          <div>
+                            <p className="text-sm font-bold tracking-tight leading-none">SafeLink AI</p>
+                            <p className="text-[11px] text-purple-200/80 mt-0.5">Costa Rica</p>
+                          </div>
+                        </div>
 
-                  <form onSubmit={handleLogin} className="bg-bg-card border border-border-card rounded-2xl p-6 space-y-4 shadow-lg">
-                    <div>
-                      <label className="block text-xs font-mono text-text-muted mb-1">Correo</label>
-                      <input
-                        type="email"
-                        value={loginEmail}
-                        onChange={(e) => setLoginEmail(e.target.value)}
-                        placeholder="nombre@correo.com"
-                        className="w-full bg-bg-input border border-border-card rounded-xl px-4 py-2.5 text-xs text-text-main focus:outline-none focus:border-primary transition"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-mono text-text-muted mb-1">Contraseña</label>
-                      <input
-                        type="password"
-                        value={loginPass}
-                        onChange={(e) => setLoginPass(e.target.value)}
-                        placeholder="••••••••••"
-                        className="w-full bg-bg-input border border-border-card rounded-xl px-4 py-2.5 text-xs text-text-main focus:outline-none focus:border-primary transition"
-                      />
-                    </div>
+                        <div className="space-y-3 pt-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-white/10 border border-white/15 text-purple-100">
+                            <ShieldCheck className="w-3.5 h-3.5 text-pink-300" />
+                            Ciberseguridad Ciudadana
+                          </span>
+                          <h1 className="text-2xl sm:text-3xl font-bold leading-tight">
+                            Navega con confianza, evita estafas digitales.
+                          </h1>
+                          <p className="text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                            Protege tu identidad, tus cuentas y tu dinero con análisis inteligente en tiempo real.
+                          </p>
+                        </div>
 
-                    <button
-                      type="submit"
-                      disabled={authLoading}
-                      className="w-full py-2.5 rounded-xl bg-primary hover:opacity-90 disabled:opacity-60 text-xs font-bold text-white transition shadow-md"
-                    >
-                      {authLoading ? 'Verificando credenciales...' : 'Iniciar sesión'}
-                    </button>
+                        <div className="space-y-3 pt-2">
+                          <div className="flex items-start gap-3 bg-white/10 border border-white/10 rounded-2xl p-3 backdrop-blur-sm">
+                            <Sparkles className="w-4 h-4 text-pink-300 shrink-0 mt-0.5" />
+                            <p className="text-xs text-purple-50 leading-snug">
+                              9 agentes de IA especializados en phishing, SINPE Móvil y suplantación local.
+                            </p>
+                          </div>
+                          <div className="flex items-start gap-3 bg-white/10 border border-white/10 rounded-2xl p-3 backdrop-blur-sm">
+                            <Lock className="w-4 h-4 text-purple-200 shrink-0 mt-0.5" />
+                            <p className="text-xs text-purple-50 leading-snug">
+                              Privacidad y resguardo de datos conforme a la Ley N.° 8968 de Costa Rica.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
 
-                    <div className="flex justify-between pt-2 text-[11px] text-text-muted font-mono">
-                      <button type="button" onClick={() => navigateTo('03 Recuperación')} className="hover:text-lavender">
-                        ¿Olvidaste tu clave?
-                      </button>
-                      <button type="button" onClick={() => navigateTo('02 Registro')} className="hover:text-lavender">
-                        Crear cuenta
-                      </button>
-                    </div>
-
-                    {/* Accesos rápidos de prueba por rol (4 roles completos) */}
-                    <div className="pt-3 border-t border-border-card space-y-2">
-                      <span className="block text-[10px] font-mono text-text-muted text-center">Cuentas de prueba por rol:</span>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[10px]">
-                        <button
-                          type="button"
-                          onClick={() => { setLoginEmail('admin@safelink.cr'); setLoginPass('SafeLink2026!'); setAuthMsg({ text: '', isError: false }); }}
-                          className="py-1.5 px-2 rounded-lg bg-bg-input border border-border-card hover:border-primary text-lavender transition"
-                        >
-                          Admin
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { setLoginEmail('analyst@safelink.cr'); setLoginPass('SafeLink2026!'); setAuthMsg({ text: '', isError: false }); }}
-                          className="py-1.5 px-2 rounded-lg bg-bg-input border border-border-card hover:border-primary text-lavender transition"
-                        >
-                          Analista
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { setLoginEmail('auditor@safelink.cr'); setLoginPass('SafeLink2026!'); setAuthMsg({ text: '', isError: false }); }}
-                          className="py-1.5 px-2 rounded-lg bg-bg-input border border-border-card hover:border-primary text-lavender transition"
-                        >
-                          Auditor
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { setLoginEmail('mariana@safelink.cr'); setLoginPass('SafeLink2026!'); setAuthMsg({ text: '', isError: false }); }}
-                          className="py-1.5 px-2 rounded-lg bg-bg-input border border-border-card hover:border-primary text-lavender transition"
-                        >
-                          Usuario
-                        </button>
+                      <div className="relative z-10 pt-8 mt-6 border-t border-white/15 flex items-center justify-between text-[11px] text-purple-200/80">
+                        <span>Prevenir · Educar · Proteger</span>
+                        <span className="font-mono">v2.0 CR</span>
                       </div>
                     </div>
-                  </form>
+
+                    {/* Panel derecho: Formulario de inicio de sesión */}
+                    <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center space-y-6">
+                      <div className="space-y-1.5">
+                        <h2 className="text-2xl font-bold text-text-main tracking-tight">Bienvenido de nuevo</h2>
+                        <p className="text-xs sm:text-sm text-text-muted">
+                          Ingresa tus credenciales para acceder a tu espacio de seguridad.
+                        </p>
+                      </div>
+
+                      {authMsg.text && (
+                        <div className={`p-3.5 rounded-xl text-xs font-medium border flex items-center gap-2 ${
+                          authMsg.isError ? 'bg-alert/10 border-alert/30 text-alert' : 'bg-safe/10 border-safe/30 text-safe'
+                        }`}>
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                          <span>{authMsg.text}</span>
+                        </div>
+                      )}
+
+                      <form onSubmit={handleLogin} className="space-y-4">
+                        <div>
+                          <label className="block text-xs font-semibold text-text-main mb-1.5">Correo electrónico</label>
+                          <div className="relative">
+                            <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="email"
+                              value={loginEmail}
+                              onChange={(e) => setLoginEmail(e.target.value)}
+                              placeholder="nombre@correo.com"
+                              className="w-full bg-bg-input border border-border-card rounded-xl pl-10 pr-4 py-3 text-xs sm:text-sm text-text-main focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label className="block text-xs font-semibold text-text-main">Contraseña</label>
+                            <button
+                              type="button"
+                              onClick={() => navigateTo('03 Recuperación')}
+                              className="text-[11px] font-medium text-primary hover:underline"
+                            >
+                              ¿Olvidaste tu clave?
+                            </button>
+                          </div>
+                          <div className="relative">
+                            <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="password"
+                              value={loginPass}
+                              onChange={(e) => setLoginPass(e.target.value)}
+                              placeholder="••••••••••"
+                              className="w-full bg-bg-input border border-border-card rounded-xl pl-10 pr-4 py-3 text-xs sm:text-sm text-text-main focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={authLoading}
+                          className="w-full py-3 rounded-xl bg-gradient-to-r from-[#6D28D9] via-[#9333EA] to-[#DB2777] hover:opacity-95 disabled:opacity-60 text-xs sm:text-sm font-bold text-white transition shadow-lg shadow-purple-500/25 flex items-center justify-center gap-2"
+                        >
+                          <span>{authLoading ? 'Verificando credenciales...' : 'Iniciar sesión'}</span>
+                          {!authLoading && <ArrowRight className="w-4 h-4" />}
+                        </button>
+                      </form>
+
+                      <div className="flex items-center justify-center gap-1.5 text-xs text-text-muted">
+                        <span>¿No tienes cuenta?</span>
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('02 Registro')}
+                          className="font-semibold text-primary hover:underline"
+                        >
+                          Crear cuenta gratis
+                        </button>
+                      </div>
+
+                      {/* Accesos rápidos de prueba por rol */}
+                      <div className="pt-4 border-t border-border-card space-y-2.5">
+                        <span className="block text-[11px] font-medium text-text-muted text-center">
+                          Accesos rápidos de prueba por rol
+                        </span>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-medium">
+                          <button
+                            type="button"
+                            onClick={() => { setLoginEmail('admin@safelink.cr'); setLoginPass('SafeLink2026!'); setAuthMsg({ text: '', isError: false }); }}
+                            className="py-2 px-3 rounded-xl bg-bg-main border border-border-card hover:border-primary hover:text-primary text-text-main transition"
+                          >
+                            Admin
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setLoginEmail('analyst@safelink.cr'); setLoginPass('SafeLink2026!'); setAuthMsg({ text: '', isError: false }); }}
+                            className="py-2 px-3 rounded-xl bg-bg-main border border-border-card hover:border-primary hover:text-primary text-text-main transition"
+                          >
+                            Analista
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setLoginEmail('auditor@safelink.cr'); setLoginPass('SafeLink2026!'); setAuthMsg({ text: '', isError: false }); }}
+                            className="py-2 px-3 rounded-xl bg-bg-main border border-border-card hover:border-primary hover:text-primary text-text-main transition"
+                          >
+                            Auditor
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setLoginEmail('mariana@safelink.cr'); setLoginPass('SafeLink2026!'); setAuthMsg({ text: '', isError: false }); }}
+                            className="py-2 px-3 rounded-xl bg-bg-main border border-border-card hover:border-primary hover:text-primary text-text-main transition"
+                          >
+                            Usuario
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
                 </div>
               )}
 

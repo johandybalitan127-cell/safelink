@@ -55,6 +55,21 @@ async function analyzeScamText({ messageText, channel = 'WHATSAPP' }) {
       regex: /(ministerio de hacienda|embargo preventivo|multa oij|citaci[oó]n judicial).*(enlace|link|pagar|actualizar|urgente)/i,
       score: 45,
       desc: 'Suplantación de entidades oficiales (Hacienda / OIJ) usando amenazas legales y enlaces externos.'
+    },
+    {
+      regex: /(paquete|encomienda|correos?\s+de\s+costa\s+rica|correo|dhl|fedex|entrega\s+pendiente|recogido\s+tu\s+paquete|aduana)/i,
+      score: 40,
+      desc: 'Posible estafa de falsa notificación de paquetería o Correos de Costa Rica (smishing).'
+    },
+    {
+      regex: /(ingresa\s+a|entra\s+a|haz\s+clic|haga\s+clic|presiona|visita|abre)\s+.*(este\s+link|este\s+enlace|aqu[ií]|url|https?:\/\/)/i,
+      score: 35,
+      desc: 'Llamado a la acción sospechoso para ingresar a un enlace externo.'
+    },
+    {
+      regex: /(cuenta\s+(bloqueada|suspendida|restringida)|verificar\s+tu\s+(identidad|cuenta)|actualiza\s+tus\s+datos|bcr|banco\s+nacional|bac\s+credomatic|banco\s+popular|scotiabank).*(link|enlace|urgente|24\s+horas|aqu[ií]|ingresa)/i,
+      score: 45,
+      desc: 'Suplantación bancaria o de servicios con urgencia artificial para capturar credenciales.'
     }
   ];
 
