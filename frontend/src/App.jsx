@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import {
   ShieldCheck, Activity, Search, AlertTriangle, ShieldAlert, CheckCircle2,
   FileText, Users, Eye, Database, Lock, Mail, Link as LinkIcon, MessageSquare,
@@ -10,6 +10,12 @@ import {
 import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
 import Login3DBackground from './components/Login3DBackground';
+import IntegrationsDashboard from './components/IntegrationsDashboard';
+import AdminAcademyManager from './components/AdminAcademyManager';
+import UserAcademyLMS from './components/UserAcademyLMS';
+import VerifyCertificatePage from './components/VerifyCertificatePage';
+
+const LandingPage = lazy(() => import('./components/landing/LandingPage'));
 
 export default function App() {
   const { user, login, logout, updateUser } = useAuth();
@@ -26,8 +32,8 @@ export default function App() {
 
   const userDashboard = user ? getDashboardForRole(user.role) : '01 Login';
 
-  // Vista activa: si hay sesión iniciada abre su panel; si no, abre Login
-  const [activeScreen, setActiveScreen] = useState(() => (user ? getDashboardForRole(user.role) : '01 Login'));
+  // Vista activa: si hay sesión iniciada abre su panel; si no, abre Landing pública
+  const [activeScreen, setActiveScreen] = useState(() => (user ? getDashboardForRole(user.role) : '00 Landing'));
   const [previewMode, setPreviewMode] = useState('RESPONSIVE'); // 'RESPONSIVE' | 'DESKTOP' | 'MOBILE'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -55,28 +61,31 @@ export default function App() {
 
   // Guardia estricta de sesión y autorización por rol (RBAC en interfaz)
   useEffect(() => {
-    const publicScreens = ['01 Login', '02 Registro', '03 Recuperación', '18 Política de privacidad', '19 Términos y condiciones', '21 Estado de baja'];
+    const publicScreens = ['00 Landing', '01 Login', '02 Registro', '03 Recuperación', '18 Política de privacidad', '19 Términos y condiciones', '21 Estado de baja'];
     if (!user) {
       if (!publicScreens.includes(activeScreen)) {
-        setActiveScreen('01 Login');
+        setActiveScreen('00 Landing');
       }
       return;
     }
 
-    // Si ya inició sesión, no mezclar pantallas de Login/Registro
-    if (['01 Login', '02 Registro', '03 Recuperación'].includes(activeScreen)) {
+    // Si ya inició sesión, no mezclar pantallas de Landing/Login/Registro
+    if (['00 Landing', '01 Login', '02 Registro', '03 Recuperación'].includes(activeScreen)) {
       setActiveScreen(getDashboardForRole(user.role));
       return;
     }
 
-    // Validar acceso a dashboards y módulos según el rol de la sesión
+    // Validar acceso a dashboards y módulos según el rol de la sesión (RBAC estricto)
     const role = user.role || 'ROLE_USER';
-    const isAdminOnly = ['14 Administración', '06 Dashboard administrador'].includes(activeScreen);
+    const isAdminOnly = ['14 Administración', '06 Dashboard administrador', '34 Gestión Academia LMS'].includes(activeScreen);
     const isAuditAllowed = ['16 Gobernanza y bitácoras', '22 Gestión de bajas', '07 Dashboard auditor'].includes(activeScreen);
     const isAnalystAllowed = ['15 Documentos RAG', '05 Dashboard analista'].includes(activeScreen);
+    const isStudentOnly = ['33 Academia', '04 Dashboard usuario'].includes(activeScreen);
 
     if (isAdminOnly && role !== 'ROLE_ADMIN') {
       setActiveScreen(getDashboardForRole(role));
+    } else if (role === 'ROLE_ADMIN' && isStudentOnly) {
+      setActiveScreen(activeScreen === '33 Academia' ? '34 Gestión Academia LMS' : '06 Dashboard administrador');
     } else if (isAuditAllowed && !['ROLE_ADMIN', 'ROLE_AUDITOR'].includes(role)) {
       setActiveScreen(getDashboardForRole(role));
     } else if (isAnalystAllowed && !['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST'].includes(role)) {
@@ -233,34 +242,42 @@ export default function App() {
   const [haciendaLoading, setHaciendaLoading] = useState(false);
   const [bccrData, setBccrData] = useState(null);
 
-  // Menú lateral exclusivo de la sesión iniciada
-  const menuItems = [
-    { id: userDashboard, label: 'Panel principal', icon: Activity },
-    { id: '08 Centro de análisis', label: 'Nuevo análisis', icon: Search },
-    { id: '23 MailGuard', label: 'Agentes IA', icon: Bot },
-    { id: '31 Reputación externa', label: 'Hacienda & BCCR', icon: Building2 },
-    { id: '09 Historial', label: 'Historial', icon: History },
-    { id: '11 Centro de amenazas', label: 'Amenazas', icon: ShieldAlert },
-    { id: '12 Academia digital', label: 'Información', icon: Info },
-    { id: '33 Academia', label: 'Academia', icon: GraduationCap },
-    { id: '13 Reportes', label: 'Reportes', icon: AlertTriangle },
-    { id: '32 Quienes somos', label: 'Quiénes somos', icon: Shield },
-    { id: '17 Perfil', label: 'Mi cuenta', icon: UserCheck }
-  ];
+  // Menú lateral independiente por rol (RBAC estricto: ADMIN vs USER)
+  const menuItems = user?.role === 'ROLE_ADMIN'
+    ? [
+        { id: '06 Dashboard administrador', label: 'Dashboard Admin', icon: Activity },
+        { id: '34 Gestión Academia LMS', label: 'Academia Segura (LMS)', icon: GraduationCap },
+        { id: '13 Reportes', label: 'Reportes de seguridad', icon: AlertTriangle },
+        { id: '11 Centro de amenazas', label: 'Gestión de amenazas', icon: ShieldAlert },
+        { id: '17 Perfil', label: 'Mi perfil admin', icon: UserCheck }
+      ]
+    : [
+        { id: userDashboard, label: 'Mi dashboard', icon: Activity },
+        { id: '08 Centro de análisis', label: 'Nuevo análisis', icon: Search },
+        { id: '23 MailGuard', label: 'Agentes IA', icon: Bot },
+        { id: '31 Reputación externa', label: 'Hacienda & BCCR', icon: Building2 },
+        { id: '09 Historial', label: 'Historial de análisis', icon: History },
+        { id: '11 Centro de amenazas', label: 'Mis alertas', icon: ShieldAlert },
+        { id: '33 Academia', label: 'Academia Segura', icon: GraduationCap },
+        { id: '12 Academia digital', label: 'Información', icon: Info },
+        { id: '13 Reportes', label: 'Mis reportes', icon: AlertTriangle },
+        { id: '32 Quienes somos', label: 'Quiénes somos', icon: Shield },
+        { id: '17 Perfil', label: 'Mi cuenta', icon: UserCheck }
+      ];
 
   // Módulos adicionales visibles SOLO según el rol autenticado (RBAC)
   const roleMenuItems = [
+    ...(user?.role === 'ROLE_ADMIN'
+      ? [{ id: '14 Administración', label: 'Usuarios, Agentes y APIs', icon: Users }]
+      : []),
     ...(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST'].includes(user?.role)
-      ? [{ id: '15 Documentos RAG', label: 'Documentos RAG', icon: Database }]
+      ? [{ id: '15 Documentos RAG', label: 'Base de conocimiento RAG', icon: Database }]
       : []),
     ...(['ROLE_ADMIN', 'ROLE_AUDITOR'].includes(user?.role)
       ? [
-          { id: '16 Gobernanza y bitácoras', label: 'Gobernanza y bitácoras', icon: Layers },
-          { id: '22 Gestión de bajas', label: 'Gestión de bajas', icon: CheckSquare }
+          { id: '16 Gobernanza y bitácoras', label: 'Auditoría y gobernanza', icon: Layers },
+          { id: '22 Gestión de bajas', label: 'Bajas Ley 8968', icon: CheckSquare }
         ]
-      : []),
-    ...(user?.role === 'ROLE_ADMIN'
-      ? [{ id: '14 Administración', label: 'Administración', icon: Users }]
       : [])
   ];
 
@@ -1084,11 +1101,49 @@ export default function App() {
       return 'max-w-[395px] h-[80vh] min-h-[620px] max-h-[820px] relative flex-col border-2 border-primary/40 rounded-[2rem] shadow-2xl mobile-preview';
     }
     if (previewMode === 'DESKTOP') {
-      return 'max-w-[1560px] min-h-[82vh] flex-row border border-border-card rounded-2xl shadow-2xl';
+      return 'w-full flex-1 flex-row';
     }
     // RESPONSIVE: se adapta al 100% en teléfonos, tablets y monitores
-    return 'w-full max-w-[1560px] min-h-[88vh] border border-border-card rounded-2xl shadow-xl flex-col md:flex-row';
+    return 'w-full flex-1 flex-col md:flex-row';
   };
+
+  // Ruta pública de verificación por código QR (/verify-certificate/:code)
+  const verifyMatch = typeof window !== 'undefined' ? window.location.pathname.match(/^\/verify-certificate\/([^/]+)$/) : null;
+  if (verifyMatch) {
+    return (
+      <VerifyCertificatePage
+        code={decodeURIComponent(verifyMatch[1])}
+        onBackHome={() => {
+          window.history.pushState({}, '', '/');
+          navigateTo('00 Landing');
+        }}
+      />
+    );
+  }
+
+  if (!user && activeScreen === '00 Landing') {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-bg-main text-text-main flex items-center justify-center">
+            <div className="flex items-center gap-3 text-sm font-medium text-text-muted">
+              <img src="/logo.png" alt="SafeLink AI" className="h-8 w-auto rounded-lg bg-white/95 p-0.5" />
+              <span>Cargando SafeLink AI...</span>
+            </div>
+          </div>
+        }
+      >
+        <LandingPage
+          theme={theme}
+          toggleTheme={toggleTheme}
+          onNavigateLogin={() => navigateTo('01 Login')}
+          onNavigateRegister={() => navigateTo('02 Registro')}
+          onNavigatePrivacy={() => navigateTo('18 Política de privacidad')}
+          onNavigateTerms={() => navigateTo('19 Términos y condiciones')}
+        />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-bg-main text-text-main font-sans flex flex-col transition-colors duration-300">
@@ -1097,7 +1152,7 @@ export default function App() {
       <header className="bg-bg-card border-b border-border-card px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs sticky top-0 z-40">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
-            onClick={() => navigateTo(user ? userDashboard : '01 Login')}
+            onClick={() => navigateTo(user ? userDashboard : '00 Landing')}
             className="flex items-center gap-2 hover:opacity-85 transition shrink-0"
           >
             <img src="/logo.png" alt="SafeLink AI" className="h-8 w-auto object-contain rounded-lg bg-white/95 p-0.5" />
@@ -1206,7 +1261,7 @@ export default function App() {
       </header>
 
       {/* Contenedor Adaptable y Responsivo */}
-      <div className="flex-1 flex justify-center p-1 sm:p-2 md:p-3 overflow-y-auto">
+      <div className={`flex-1 flex ${isMobilePreview ? 'justify-center items-center p-3' : 'p-0'} overflow-y-auto`}>
         <div className={`w-full bg-bg-main flex overflow-hidden transition-all ${containerClasses()}`}>
 
           {/* SIDEBAR PLEGABLE (Solo cuando hay sesión iniciada y en Desktop/Tablet) */}
@@ -2671,8 +2726,11 @@ export default function App() {
                 <div className="space-y-6">
                   <div>
                     <h1 className="text-2xl font-bold text-text-main">Administración del sistema</h1>
-                    <p className="text-xs text-text-muted">Estado de los 8 Agentes IA y directorio de usuarios protegido por RBAC (ROLE_ADMIN)</p>
+                    <p className="text-xs text-text-muted">Estado de los Agentes IA, directorio de usuarios e Integraciones y servicios externos (ROLE_ADMIN)</p>
                   </div>
+
+                  {/* Panel de Integraciones y servicios externos (24 APIs) */}
+                  <IntegrationsDashboard isAdmin={user?.role === 'ROLE_ADMIN'} />
 
                   {/* Catálogo de 8 Agentes */}
                   <div className="bg-bg-card border border-border-card rounded-2xl overflow-hidden shadow-sm">
@@ -3121,19 +3179,70 @@ export default function App() {
                         <span className="text-[10px] font-mono text-lavender font-bold uppercase">Cápsula audiovisual · SafeLink CR</span>
                         <h2 className="text-base font-bold text-text-main">Cómo operan las estafas digitales más peligrosas del momento</h2>
                       </div>
-                      <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-bg-elevated border border-border-card text-safe">
-                        ● VIDEO EDUCATIVO
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-bg-elevated border border-border-card text-safe">
+                          ● VIDEO EDUCATIVO
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const vid = document.getElementById('info-video-player');
+                            if (vid?.requestFullscreen) vid.requestFullscreen();
+                            else if (vid?.webkitRequestFullscreen) vid.webkitRequestFullscreen();
+                          }}
+                          className="text-[11px] font-medium px-3 py-1 rounded-lg bg-primary text-white hover:opacity-90 transition"
+                        >
+                          Pantalla completa
+                        </button>
+                      </div>
                     </div>
-                    <div className="rounded-xl overflow-hidden border border-border-card bg-black">
-                      <video
-                        controls
-                        preload="metadata"
-                        className="w-full max-h-[420px] object-contain"
-                        src="/videos/estafas-digitales.mp4"
-                      >
-                        Tu navegador no soporta la reproducción de video HTML5.
-                      </video>
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                      <div className="md:col-span-5 lg:col-span-4 flex justify-center">
+                        <div className="w-full max-w-[300px] rounded-2xl overflow-hidden border border-border-card shadow-xl">
+                          <video
+                            id="info-video-player"
+                            controls
+                            preload="metadata"
+                            className="w-full h-auto block"
+                            src="/videos/estafas-digitales.mp4?v=3"
+                          >
+                            Tu navegador no soporta la reproducción de video HTML5.
+                          </video>
+                        </div>
+                      </div>
+
+                      <div className="md:col-span-7 lg:col-span-8 space-y-4">
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-mono uppercase tracking-wider text-lavender">
+                            Resumen de la cápsula educativa
+                          </span>
+                          <h3 className="text-lg font-semibold text-text-main">
+                            Cómo detectar las nuevas estafas digitales en Costa Rica
+                          </h3>
+                          <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+                            Este video está grabado en formato vertical (9:16). Aprende en menos de dos minutos a reconocer los engaños más comunes antes de compartir tus datos o tu dinero.
+                          </p>
+                        </div>
+
+                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-text-main">
+                          <li className="p-3 rounded-xl bg-bg-main border border-border-card flex items-start gap-2">
+                            <span className="text-primary font-semibold">01.</span>
+                            <span>Revisa siempre el dominio real antes de ingresar claves.</span>
+                          </li>
+                          <li className="p-3 rounded-xl bg-bg-main border border-border-card flex items-start gap-2">
+                            <span className="text-primary font-semibold">02.</span>
+                            <span>Nunca compartas códigos SMS, tokens ni firma digital.</span>
+                          </li>
+                          <li className="p-3 rounded-xl bg-bg-main border border-border-card flex items-start gap-2">
+                            <span className="text-primary font-semibold">03.</span>
+                            <span>Verifica el depósito SINPE directo en tu app bancaria.</span>
+                          </li>
+                          <li className="p-3 rounded-xl bg-bg-main border border-border-card flex items-start gap-2">
+                            <span className="text-primary font-semibold">04.</span>
+                            <span>Ante llamadas urgentes, cuelga y confirma por canal oficial.</span>
+                          </li>
+                        </ul>
+                      </div>
                     </div>
                   </div>
 
@@ -3207,8 +3316,17 @@ export default function App() {
                 );
               })()}
 
-              {/* ---------------- 33 ACADEMIA DE SEGURIDAD ---------------- */}
-              {activeScreen === '33 Academia' && (() => {
+              {/* ---------------- 34 GESTIÓN ACADEMIA SEGURA LMS (SOLO ADMIN) ---------------- */}
+              {activeScreen === '34 Gestión Academia LMS' && user?.role === 'ROLE_ADMIN' && (
+                <AdminAcademyManager />
+              )}
+
+              {/* ---------------- 33 ACADEMIA DE SEGURIDAD (EXCLUSIVO USUARIO) ---------------- */}
+              {activeScreen === '33 Academia' && (
+                <UserAcademyLMS />
+              )}
+
+              {false && activeScreen === '33 Academia' && (() => {
                 const totalLessons = academyModules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
                 const completedCount = completedLessonIds.length;
                 const progressPct = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;

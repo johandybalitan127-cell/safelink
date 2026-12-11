@@ -4,6 +4,7 @@
 const virusTotalService = require('../virusTotalService');
 const urlhausService = require('../urlhausService');
 const { askOpenRouterJson } = require('../openRouterService');
+const { queryGoogleSafeBrowsing, queryRdap } = require('../integrations/urlAnalysisProviders');
 
 async function analyzeLink({ url }) {
   const findings = [];
@@ -34,10 +35,12 @@ async function analyzeLink({ url }) {
     findings.push('La dirección redirige a una dirección IP numérica directa en lugar de un dominio registrado formalmente.');
   }
 
-  // 2. Correlación de reputación con VirusTotal v3 + URLhaus (abuse.ch)
-  const [vtResult, urlhausResult] = await Promise.all([
+  // 2. Correlación de reputación con VirusTotal v3 + URLhaus + Google Safe Browsing + RDAP (IANA)
+  const [vtResult, urlhausResult, gsbResult, rdapResult] = await Promise.all([
     virusTotalService.checkUrl(rawUrl),
-    urlhausService.checkUrl(rawUrl)
+    urlhausService.checkUrl(rawUrl),
+    queryGoogleSafeBrowsing(rawUrl).catch(() => ({ available: false })),
+    queryRdap(rawUrl).catch(() => ({ available: false }))
   ]);
   if (vtResult.positives > 0) {
     riskScore += Math.min(50, vtResult.positives * 2);
@@ -46,6 +49,13 @@ async function analyzeLink({ url }) {
   if (urlhausResult.threatDetected) {
     riskScore += 55;
     findings.push(...urlhausResult.details);
+  }
+  if (gsbResult?.available && gsbResult.threatDetected) {
+    riskScore += 60;
+    findings.push(gsbResult.evidence);
+  }
+  if (rdapResult?.available && rdapResult.evidence) {
+    findings.push(rdapResult.evidence);
   }
 
   // 3. Detección de caracteres homógrafos y Typosquatting bancario de Costa Rica (solo sobre hostname real)

@@ -37,9 +37,9 @@ async function analyzeScamText({ messageText, channel = 'WHATSAPP' }) {
       desc: 'Promesa de premios no solicitados con requisito de pago previo de "gastos administrativos" o recargas.'
     },
     {
-      regex: /(c[oó]digo que le envi[eé]|reenv[ií]eme el sms|pantallazo de su whatsapp|token|otp|clave din[aá]mica|pin de acceso)/i,
-      score: 50,
-      desc: 'Tentativa flagrante de robo de cuenta de WhatsApp, token bancario o apoderamiento de sesión digital.'
+      regex: /(c[oó]digo.*(envi[eé]|lleg[oó]|recib[ií]|sms|whatsapp|verificaci[oó]n|seguridad|compart|dar|pide)|reenv[ií]eme el sms|pantallazo de su whatsapp|token|otp|clave din[aá]mica|pin de acceso|n[uú]mero desconocido.*c[oó]digo)/i,
+      score: 65,
+      desc: 'Tentativa flagrante de robo de cuenta de WhatsApp, token bancario o apoderamiento de sesión digital mediante solicitud de código.'
     },
     {
       regex: /(sinpe m[oó]vil|le pagu[eé] de m[aá]s|me equivoqu[eé] en el n[uú]mero)/i,

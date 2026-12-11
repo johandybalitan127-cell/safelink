@@ -1,0 +1,13 @@
+{
+  "name": "safelink-ai",
+  "version": "2.0.0",
+  "private": true,
+  "description": "SafeLink AI - Plataforma de Prevención de Fraudes Digitales y Academia Segura (Costa Rica)",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "npm --prefix backend install && npm --prefix frontend install --legacy-peer-deps && npm --prefix frontend run build",
+    "start": "node backend/src/server.js"
+  }
+}

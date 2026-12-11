@@ -1,0 +1,675 @@
+const {
+  sequelize,
+  User,
+  AnalysisRequest,
+  AnalysisResult,
+  CommunityAlert,
+  SystemAgent,
+  AuditLog,
+  AcademyCourse,
+  AcademyModule,
+  AcademyLesson,
+  AcademyEnrollment,
+  AcademyAssessment,
+  AcademyQuestion,
+  AcademyQuestionOption,
+  AcademyAttempt,
+  AcademyCertificate,
+  UserProgress
+} = require('../models');
+const { sanitizeLessonHtml, slugify } = require('../utils/htmlSanitizer');
+
+async function logAdminAudit(req, action, resourceType, resourceId, details = {}) {
+  try {
+    await AuditLog.create({
+      userId: req.user?.id || null,
+      action,
+      resourceType,
+      resourceId: String(resourceId || ''),
+      ipAddress: req.ip || '127.0.0.1',
+      userAgent: (req.headers['user-agent'] || '').slice(0, 250),
+      details
+    });
+  } catch {
+    // No bloquear la operación principal si falla auditoría secundaria
+  }
+}
+
+async function listCourses(req, res) {
+  try {
+    const courses = await AcademyCourse.findAll({
+      include: [
+        {
+          model: AcademyModule,
+          as: 'modules',
+          include: [{ model: AcademyLesson, as: 'lessons' }]
+        },
+        { model: AcademyEnrollment, as: 'enrollments', attributes: ['id', 'status', 'progressPercent'] },
+        { model: AcademyAssessment, as: 'assessments', attributes: ['id', 'title', 'passingScore', 'status'] }
+      ],
+      order: [['orderIndex', 'ASC'], ['id', 'DESC']]
+    });
+
+    const data = courses.map((c) => {
+      const modules = c.modules || [];
+      const lessonsCount = modules.reduce((acc, m) => acc + (m.lessons ? m.lessons.length : 0), 0);
+      return {
+        ...c.toJSON(),
+        modulesCount: modules.length,
+        lessonsCount,
+        enrollmentsCount: (c.enrollments || []).length
+      };
+    });
+
+    return res.json({ success: true, data });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error listando cursos.', error: err.message });
+  }
+}
+
+async function getCourseDetail(req, res) {
+  try {
+    const course = await AcademyCourse.findByPk(req.params.id, {
+      include: [
+        {
+          model: AcademyModule,
+          as: 'modules',
+          include: [{ model: AcademyLesson, as: 'lessons' }]
+        },
+        {
+          model: AcademyAssessment,
+          as: 'assessments',
+          include: [
+            {
+              model: AcademyQuestion,
+              as: 'questions',
+              include: [{ model: AcademyQuestionOption, as: 'options' }]
+            }
+          ]
+        }
+      ],
+      order: [
+        [{ model: AcademyModule, as: 'modules' }, 'orderIndex', 'ASC'],
+        [{ model: AcademyModule, as: 'modules' }, { model: AcademyLesson, as: 'lessons' }, 'orderIndex', 'ASC']
+      ]
+    });
+
+    if (!course) {
+      return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+    }
+    return res.json({ success: true, data: course });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error consultando curso.', error: err.message });
+  }
+}
+
+async function createCourse(req, res) {
+  try {
+    const {
+      title,
+      shortDescription,
+      fullDescription,
+      coverImage,
+      category,
+      difficulty,
+      estimatedDuration,
+      learningObjectives,
+      prerequisites,
+      instructor,
+      status = 'DRAFT',
+      orderIndex = 1,
+      isFeatured = false,
+      certificateEnabled = true,
+      certificateTitle,
+      minPassingScore = 70
+    } = req.body || {};
+
+    if (!title || !shortDescription) {
+      return res.status(400).json({ success: false, message: 'El nombre del curso y la descripción corta son obligatorios.' });
+    }
+
+    const baseSlug = slugify(title) || 'curso';
+    const uniqueSlug = `${baseSlug}-${Date.now().toString(36)}`;
+
+    const course = await AcademyCourse.create({
+      title: String(title).trim(),
+      slug: uniqueSlug,
+      shortDescription: String(shortDescription).trim(),
+      fullDescription: fullDescription ? sanitizeLessonHtml(fullDescription) : null,
+      coverImage: coverImage || null,
+      category: category || 'Prevención Digital',
+      difficulty: ['BASICO', 'INTERMEDIO', 'AVANZADO'].includes(difficulty) ? difficulty : 'BASICO',
+      estimatedDuration: estimatedDuration || '30 min',
+      learningObjectives: Array.isArray(learningObjectives) ? learningObjectives : [],
+      prerequisites: prerequisites || null,
+      instructor: instructor || 'Equipo SafeLink AI Costa Rica',
+      status: ['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(status) ? status : 'DRAFT',
+      orderIndex: Number(orderIndex) || 1,
+      isFeatured: Boolean(isFeatured),
+      publishedAt: status === 'PUBLISHED' ? new Date() : null,
+      certificateEnabled: Boolean(certificateEnabled),
+      certificateTitle: certificateTitle || `Certificado de Finalización: ${String(title).trim()}`,
+      minPassingScore: Number(minPassingScore) || 70,
+      createdBy: req.user.id
+    });
+
+    await logAdminAudit(req, 'LMS_CREATE_COURSE', 'academy_courses', course.id, { title: course.title, status: course.status });
+    return res.status(201).json({ success: true, data: course });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error creando curso.', error: err.message });
+  }
+}
+
+async function updateCourse(req, res) {
+  try {
+    const course = await AcademyCourse.findByPk(req.params.id);
+    if (!course) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+
+    const allowed = [
+      'title', 'shortDescription', 'fullDescription', 'coverImage', 'category',
+      'difficulty', 'estimatedDuration', 'learningObjectives', 'prerequisites',
+      'instructor', 'status', 'orderIndex', 'isFeatured', 'certificateEnabled',
+      'certificateTitle', 'minPassingScore'
+    ];
+    const updates = {};
+    allowed.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        updates[field] = field === 'fullDescription' ? sanitizeLessonHtml(req.body[field]) : req.body[field];
+      }
+    });
+    if (updates.status === 'PUBLISHED' && !course.publishedAt) {
+      updates.publishedAt = new Date();
+    }
+
+    await course.update(updates);
+    await logAdminAudit(req, 'LMS_UPDATE_COURSE', 'academy_courses', course.id, { fields: Object.keys(updates) });
+    return res.json({ success: true, data: course });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error actualizando curso.', error: err.message });
+  }
+}
+
+async function publishCourse(req, res) {
+  try {
+    const course = await AcademyCourse.findByPk(req.params.id);
+    if (!course) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+
+    const nextStatus = req.body?.status || 'PUBLISHED';
+    if (!['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(nextStatus)) {
+      return res.status(400).json({ success: false, message: 'Estado inválido. Use DRAFT, PUBLISHED o ARCHIVED.' });
+    }
+
+    await course.update({
+      status: nextStatus,
+      publishedAt: nextStatus === 'PUBLISHED' ? new Date() : course.publishedAt
+    });
+    await logAdminAudit(req, `LMS_STATUS_${nextStatus}`, 'academy_courses', course.id, { status: nextStatus });
+    return res.json({ success: true, data: course });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error cambiando estado del curso.', error: err.message });
+  }
+}
+
+async function duplicateCourse(req, res) {
+  try {
+    const original = await AcademyCourse.findByPk(req.params.id, {
+      include: [{ model: AcademyModule, as: 'modules', include: [{ model: AcademyLesson, as: 'lessons' }] }]
+    });
+    if (!original) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+
+    const copy = await AcademyCourse.create({
+      title: `${original.title} (Copia)`,
+      slug: `${slugify(original.title)}-copia-${Date.now().toString(36)}`,
+      shortDescription: original.shortDescription,
+      fullDescription: original.fullDescription,
+      coverImage: original.coverImage,
+      category: original.category,
+      difficulty: original.difficulty,
+      estimatedDuration: original.estimatedDuration,
+      learningObjectives: original.learningObjectives,
+      prerequisites: original.prerequisites,
+      instructor: original.instructor,
+      status: 'DRAFT',
+      orderIndex: original.orderIndex + 1,
+      isFeatured: false,
+      certificateEnabled: original.certificateEnabled,
+      certificateTitle: original.certificateTitle,
+      minPassingScore: original.minPassingScore,
+      createdBy: req.user.id
+    });
+
+    for (const mod of (original.modules || [])) {
+      const newMod = await AcademyModule.create({
+        courseId: copy.id,
+        title: mod.title,
+        slug: `${slugify(mod.title)}-${Date.now().toString(36)}-${Math.floor(Math.random() * 999)}`,
+        description: mod.description,
+        icon: mod.icon,
+        durationMinutes: mod.durationMinutes,
+        objectives: mod.objectives,
+        status: 'DRAFT',
+        orderIndex: mod.orderIndex,
+        isPublished: false
+      });
+      for (const les of (mod.lessons || [])) {
+        await AcademyLesson.create({
+          moduleId: newMod.id,
+          title: les.title,
+          description: les.description,
+          contentType: les.contentType,
+          contentHtml: les.contentHtml,
+          videoUrl: les.videoUrl,
+          resourceUrl: les.resourceUrl,
+          interactiveQuiz: les.interactiveQuiz || [],
+          crCaseStudy: les.crCaseStudy,
+          durationMinutes: les.durationMinutes,
+          status: 'DRAFT',
+          isRequired: les.isRequired,
+          orderIndex: les.orderIndex
+        });
+      }
+    }
+
+    await logAdminAudit(req, 'LMS_DUPLICATE_COURSE', 'academy_courses', copy.id, { sourceId: original.id });
+    return res.status(201).json({ success: true, data: copy });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error duplicando curso.', error: err.message });
+  }
+}
+
+async function deleteCourse(req, res) {
+  try {
+    const course = await AcademyCourse.findByPk(req.params.id);
+    if (!course) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+
+    const enrollments = await AcademyEnrollment.count({ where: { courseId: course.id } });
+    const certs = await AcademyCertificate.count({ where: { courseId: course.id } });
+
+    if (enrollments > 0 || certs > 0) {
+      await course.update({ status: 'ARCHIVED' });
+      await logAdminAudit(req, 'LMS_ARCHIVE_COURSE', 'academy_courses', course.id, { reason: 'Registros académicos existentes' });
+      return res.json({
+        success: true,
+        archived: true,
+        message: 'El curso tiene historial académico asociado; fue archivado lógicamente para conservar registros.',
+        data: course
+      });
+    }
+
+    await course.destroy();
+    await logAdminAudit(req, 'LMS_DELETE_COURSE', 'academy_courses', req.params.id, {});
+    return res.json({ success: true, deleted: true });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error eliminando curso.', error: err.message });
+  }
+}
+
+// --- MÓDULOS ---
+async function createModule(req, res) {
+  try {
+    const courseId = Number(req.params.id);
+    const course = await AcademyCourse.findByPk(courseId);
+    if (!course) {
+      return res.status(404).json({ success: false, message: 'No se puede crear un módulo para un curso inexistente.' });
+    }
+
+    const { title, description, durationMinutes = 15, objectives = '', orderIndex = 1, status = 'PUBLISHED' } = req.body || {};
+    if (!title || !description) {
+      return res.status(400).json({ success: false, message: 'Nombre y descripción del módulo son obligatorios.' });
+    }
+
+    const mod = await AcademyModule.create({
+      courseId,
+      title: String(title).trim(),
+      slug: `${slugify(title)}-${Date.now().toString(36)}`,
+      description: String(description).trim(),
+      durationMinutes: Number(durationMinutes) || 15,
+      objectives,
+      status: ['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(status) ? status : 'PUBLISHED',
+      orderIndex: Number(orderIndex) || 1,
+      isPublished: status === 'PUBLISHED'
+    });
+
+    await logAdminAudit(req, 'LMS_CREATE_MODULE', 'academy_modules', mod.id, { courseId, title: mod.title });
+    return res.status(201).json({ success: true, data: mod });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error creando módulo.', error: err.message });
+  }
+}
+
+async function updateModule(req, res) {
+  try {
+    const mod = await AcademyModule.findByPk(req.params.id);
+    if (!mod) return res.status(404).json({ success: false, message: 'Módulo no encontrado.' });
+
+    const updates = {};
+    ['title', 'description', 'durationMinutes', 'objectives', 'orderIndex', 'status'].forEach((f) => {
+      if (req.body[f] !== undefined) updates[f] = req.body[f];
+    });
+    if (updates.status !== undefined) {
+      updates.isPublished = updates.status === 'PUBLISHED';
+    }
+    await mod.update(updates);
+    await logAdminAudit(req, 'LMS_UPDATE_MODULE', 'academy_modules', mod.id, updates);
+    return res.json({ success: true, data: mod });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error actualizando módulo.', error: err.message });
+  }
+}
+
+async function deleteModule(req, res) {
+  try {
+    const mod = await AcademyModule.findByPk(req.params.id);
+    if (!mod) return res.status(404).json({ success: false, message: 'Módulo no encontrado.' });
+    await mod.destroy();
+    await logAdminAudit(req, 'LMS_DELETE_MODULE', 'academy_modules', req.params.id, {});
+    return res.json({ success: true, deleted: true });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error eliminando módulo.', error: err.message });
+  }
+}
+
+// --- LECCIONES ---
+async function createLesson(req, res) {
+  try {
+    const moduleId = Number(req.params.id);
+    const mod = await AcademyModule.findByPk(moduleId);
+    if (!mod) return res.status(404).json({ success: false, message: 'Módulo asociado no encontrado.' });
+
+    const {
+      title,
+      description = '',
+      contentType = 'TEXT',
+      contentHtml = '',
+      videoUrl = null,
+      resourceUrl = null,
+      crCaseStudy = null,
+      durationMinutes = 10,
+      orderIndex = 1,
+      status = 'PUBLISHED',
+      isRequired = true
+    } = req.body || {};
+
+    if (!title) {
+      return res.status(400).json({ success: false, message: 'El título de la lección es obligatorio.' });
+    }
+
+    const lesson = await AcademyLesson.create({
+      moduleId,
+      title: String(title).trim(),
+      description: String(description || '').slice(0, 500),
+      contentType,
+      contentHtml: sanitizeLessonHtml(contentHtml || `<p>${title}</p>`),
+      videoUrl: videoUrl || null,
+      resourceUrl: resourceUrl || null,
+      interactiveQuiz: [],
+      crCaseStudy,
+      durationMinutes: Number(durationMinutes) || 10,
+      status,
+      isRequired: Boolean(isRequired),
+      orderIndex: Number(orderIndex) || 1
+    });
+
+    await logAdminAudit(req, 'LMS_CREATE_LESSON', 'academy_lessons', lesson.id, { moduleId, contentType });
+    return res.status(201).json({ success: true, data: lesson });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error creando lección.', error: err.message });
+  }
+}
+
+async function updateLesson(req, res) {
+  try {
+    const lesson = await AcademyLesson.findByPk(req.params.id);
+    if (!lesson) return res.status(404).json({ success: false, message: 'Lección no encontrada.' });
+
+    const updates = {};
+    ['title', 'description', 'contentType', 'contentHtml', 'videoUrl', 'resourceUrl', 'crCaseStudy', 'durationMinutes', 'orderIndex', 'status', 'isRequired'].forEach((f) => {
+      if (req.body[f] !== undefined) {
+        updates[f] = f === 'contentHtml' ? sanitizeLessonHtml(req.body[f]) : req.body[f];
+      }
+    });
+    await lesson.update(updates);
+    await logAdminAudit(req, 'LMS_UPDATE_LESSON', 'academy_lessons', lesson.id, { fields: Object.keys(updates) });
+    return res.json({ success: true, data: lesson });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error actualizando lección.', error: err.message });
+  }
+}
+
+async function deleteLesson(req, res) {
+  try {
+    const lesson = await AcademyLesson.findByPk(req.params.id);
+    if (!lesson) return res.status(404).json({ success: false, message: 'Lección no encontrada.' });
+    await lesson.destroy();
+    await logAdminAudit(req, 'LMS_DELETE_LESSON', 'academy_lessons', req.params.id, {});
+    return res.json({ success: true, deleted: true });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error eliminando lección.', error: err.message });
+  }
+}
+
+// --- VIDEOS MP4 ---
+async function uploadVideo(req, res) {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: 'Debe adjuntar un archivo de video MP4 válido.' });
+  }
+  const publicPath = `/uploads/videos/${req.file.filename}`;
+  await logAdminAudit(req, 'LMS_UPLOAD_VIDEO', 'academy_videos', req.file.filename, { sizeBytes: req.file.size });
+  return res.status(201).json({
+    success: true,
+    data: {
+      fileName: req.file.filename,
+      originalName: req.file.originalname,
+      sizeBytes: req.file.size,
+      videoUrl: publicPath
+    }
+  });
+}
+
+// --- EVALUACIONES ---
+async function createAssessment(req, res) {
+  const tx = await sequelize.transaction();
+  try {
+    const {
+      courseId,
+      moduleId = null,
+      title,
+      description = '',
+      passingScore = 70,
+      maxAttempts = 3,
+      timeLimitMinutes = null,
+      questions = []
+    } = req.body || {};
+
+    if (!courseId || !title || !Array.isArray(questions) || questions.length === 0) {
+      await tx.rollback();
+      return res.status(400).json({ success: false, message: 'courseId, title y al menos una pregunta son obligatorios.' });
+    }
+
+    const assessment = await AcademyAssessment.create({
+      courseId: Number(courseId),
+      moduleId: moduleId ? Number(moduleId) : null,
+      title: String(title).trim(),
+      description,
+      passingScore: Number(passingScore) || 70,
+      maxAttempts: Number(maxAttempts) || 3,
+      timeLimitMinutes: timeLimitMinutes ? Number(timeLimitMinutes) : null,
+      status: 'PUBLISHED'
+    }, { transaction: tx });
+
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i];
+      const createdQ = await AcademyQuestion.create({
+        assessmentId: assessment.id,
+        questionText: String(q.questionText || '').trim(),
+        questionType: q.questionType || 'SINGLE_CHOICE',
+        points: Number(q.points) || 10,
+        explanation: q.explanation || '',
+        orderIndex: i + 1
+      }, { transaction: tx });
+
+      const opts = Array.isArray(q.options) ? q.options : [];
+      for (let j = 0; j < opts.length; j++) {
+        await AcademyQuestionOption.create({
+          questionId: createdQ.id,
+          optionText: String(opts[j].optionText || '').trim(),
+          isCorrect: Boolean(opts[j].isCorrect),
+          orderIndex: j + 1
+        }, { transaction: tx });
+      }
+    }
+
+    await tx.commit();
+    await logAdminAudit(req, 'LMS_CREATE_ASSESSMENT', 'academy_assessments', assessment.id, { courseId, questionsCount: questions.length });
+
+    const full = await AcademyAssessment.findByPk(assessment.id, {
+      include: [{ model: AcademyQuestion, as: 'questions', include: [{ model: AcademyQuestionOption, as: 'options' }] }]
+    });
+    return res.status(201).json({ success: true, data: full });
+  } catch (err) {
+    await tx.rollback();
+    return res.status(500).json({ success: false, message: 'Error creando evaluación.', error: err.message });
+  }
+}
+
+// --- ESTUDIANTES, ESTADÍSTICAS Y CERTIFICADOS ---
+async function listStudents(req, res) {
+  try {
+    const enrollments = await AcademyEnrollment.findAll({
+      include: [
+        { model: User, as: 'student', attributes: ['id', 'fullName', 'email'] },
+        { model: AcademyCourse, as: 'course', attributes: ['id', 'title', 'status'] }
+      ],
+      order: [['lastActivityAt', 'DESC']]
+    });
+
+    const attempts = await AcademyAttempt.findAll();
+    const certs = await AcademyCertificate.findAll();
+
+    const data = enrollments.map((en) => {
+      const userCert = certs.find((c) => c.userId === en.userId && c.courseId === en.courseId && !c.revoked);
+      const userAttempts = attempts.filter((a) => a.userId === en.userId);
+      return {
+        enrollmentId: en.id,
+        student: en.student,
+        course: en.course,
+        status: en.status,
+        progressPercent: en.progressPercent,
+        enrolledAt: en.enrolledAt,
+        completedAt: en.completedAt,
+        lastActivityAt: en.lastActivityAt,
+        attemptsCount: userAttempts.length,
+        certificateCode: userCert ? userCert.certificateCode : null
+      };
+    });
+
+    return res.json({ success: true, data });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error consultando estudiantes.', error: err.message });
+  }
+}
+
+async function getStatistics(req, res) {
+  try {
+    const [
+      totalUsers,
+      activeUsers,
+      totalAnalyses,
+      threatsDetected,
+      publishedCourses,
+      draftCourses,
+      archivedCourses,
+      totalEnrollments,
+      completedLessons,
+      issuedCertificates,
+      activeAlerts,
+      activeAgents
+    ] = await Promise.all([
+      User.count(),
+      User.count({ where: { isActive: true } }),
+      AnalysisRequest.count(),
+      AnalysisResult.count({ where: { verdict: ['POSIBLE_RIESGO', 'ALTO_RIESGO'] } }),
+      AcademyCourse.count({ where: { status: 'PUBLISHED' } }),
+      AcademyCourse.count({ where: { status: 'DRAFT' } }),
+      AcademyCourse.count({ where: { status: 'ARCHIVED' } }),
+      AcademyEnrollment.count(),
+      UserProgress.count({ where: { completed: true } }),
+      AcademyCertificate.count({ where: { revoked: false } }),
+      CommunityAlert.count({ where: { isActive: true } }),
+      SystemAgent.count({ where: { status: 'ACTIVO' } })
+    ]);
+
+    return res.json({
+      success: true,
+      data: {
+        totalUsers,
+        activeUsers,
+        totalAnalyses,
+        threatsDetected,
+        publishedCourses,
+        draftCourses,
+        archivedCourses,
+        totalEnrollments,
+        completedLessons,
+        issuedCertificates,
+        activeAlerts,
+        activeAgents
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error calculando estadísticas.', error: err.message });
+  }
+}
+
+async function listCertificates(req, res) {
+  try {
+    const certs = await AcademyCertificate.findAll({
+      include: [
+        { model: User, as: 'student', attributes: ['id', 'fullName', 'email'] },
+        { model: AcademyCourse, as: 'course', attributes: ['id', 'title'] }
+      ],
+      order: [['issuedAt', 'DESC']]
+    });
+    return res.json({ success: true, data: certs });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error listando certificados.', error: err.message });
+  }
+}
+
+async function revokeCertificate(req, res) {
+  try {
+    const cert = await AcademyCertificate.findByPk(req.params.id);
+    if (!cert) return res.status(404).json({ success: false, message: 'Certificado no encontrado.' });
+    await cert.update({
+      revoked: true,
+      revokedReason: req.body?.reason || 'Revocado por administración',
+      revokedAt: new Date()
+    });
+    await logAdminAudit(req, 'LMS_REVOKE_CERTIFICATE', 'academy_certificates', cert.id, { reason: cert.revokedReason });
+    return res.json({ success: true, data: cert });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error revocando certificado.', error: err.message });
+  }
+}
+
+module.exports = {
+  listCourses,
+  getCourseDetail,
+  createCourse,
+  updateCourse,
+  publishCourse,
+  duplicateCourse,
+  deleteCourse,
+  createModule,
+  updateModule,
+  deleteModule,
+  createLesson,
+  updateLesson,
+  deleteLesson,
+  uploadVideo,
+  createAssessment,
+  listStudents,
+  getStatistics,
+  listCertificates,
+  revokeCertificate
+};

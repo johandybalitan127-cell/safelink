@@ -70,12 +70,17 @@ async function analyzeMail({ from, subject, body, headers }) {
     }
   }
 
-  // 3. Detección de urgencia artificial y amenazas de bloqueo
+  // 3. Detección de urgencia artificial, robo de credenciales y phishing en Costa Rica
   const urgencyKeywords = [
-    { word: /cuenta (suspendida|bloqueada|inhabilitada)/i, weight: 25, label: 'Alerta falsa de bloqueo inminente de cuenta' },
-    { word: /(urgente|24 horas|2 horas|inmediato)/i, weight: 15, label: 'Presión temporal para forzar una decisión apresurada' },
-    { word: /(actualice su token|ingrese su clave din[aá]mica)/i, weight: 35, label: 'Solicitud ilícita de credenciales de un solo uso (OTP/Token)' },
-    { word: /(embargo|hacienda costarricense|multa oij)/i, weight: 30, label: 'Amenaza de acciones legales o embargos tributarios' }
+    { word: /cuenta\s+(suspendida|bloqueada|inhabilitada|restringida|cerrada)/i, weight: 35, label: 'Alerta falsa de bloqueo o suspensión de cuenta' },
+    { word: /(urgente|24 horas|2 horas|inmediato|de inmediato|último aviso|ultimo aviso)/i, weight: 20, label: 'Presión temporal para forzar una decisión apresurada' },
+    { word: /(contraseñ|contrasen|clave\s*(de\s+acceso|bancaria|din[aá]mica)?|pin\s*(de\s+acceso|de\s+tarjeta)?|token|otp|cvv|c[oó]digo\s+de\s+seguridad|datos\s+de\s+(mi|su|la)\s+tarjeta)/i, weight: 55, label: 'Solicitud ilícita de contraseñas, claves bancarias, PIN o códigos de verificación' },
+    { word: /(pide|solicita|mande|env[ií]e|compart|entreg|ingres|actualic).*(contraseñ|contrasen|clave|datos|tarjeta|cuenta|c[oó]digo|pin|dinero|sinpe|c[eé]dula|bamco|banco)/i, weight: 40, label: 'Ingeniería social: solicitud directa de credenciales o datos financieros por correo' },
+    { word: /(correo\s+desconocido|remitente\s+desconocido|desconocido).*(pide|mande|env[ií]e|link|enlace|clave|contraseñ|dinero|datos|archivo|adjunto)/i, weight: 30, label: 'Remitente desconocido solicitando información sensible o acciones riesgosas' },
+    { word: /(embargo|hacienda|multa\s+oij|citaci[oó]n\s+judicial|factura\s+pendiente|cobro\s+judicial)/i, weight: 35, label: 'Suplantación o amenaza legal/tributaria (Hacienda / OIJ)' },
+    { word: /(paquete|encomienda|correos?\s+de\s+costa\s+rica|aduana).*(link|enlace|pagar|ingresa|reclamar|retenido)/i, weight: 40, label: 'Posible phishing de falsa paquetería o aduanas' },
+    { word: /(oferta.*entrevista|firmar.*(papel|documento|contrato).*entrevista|entrevista.*(firmar|pagar|depositar))/i, weight: 40, label: 'Posible estafa de oferta laboral falsa: exigir firma de documentos o pagos previos antes de una entrevista presencial' },
+    { word: /(firmar.*firma digital|descargar.*contrato|env[ií]e.*c[eé]dula.*entrevista)/i, weight: 35, label: 'Solicitud riesgosa de firma o datos personales antes de validar la empresa' }
   ];
 
   const fullText = `${cleanSubject} ${cleanBody}`;

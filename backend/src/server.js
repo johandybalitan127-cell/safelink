@@ -1,4 +1,6 @@
+const fs = require('fs');
 const express = require('express');
+const path = require('path');
 const cors = require('cors');
 const helmet = require('helmet');
 const swaggerUi = require('swagger-ui-express');
@@ -23,6 +25,8 @@ const governanceRoutes = require('./routes/governance.routes');
 const webhooksRoutes = require('./routes/webhooks.routes');
 const externalRoutes = require('./routes/external.routes');
 const workflowRoutes = require('./routes/workflowRoutes');
+const integrationsRoutes = require('./routes/integrations.routes');
+const adminAcademyRoutes = require('./routes/adminAcademy.routes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -32,6 +36,9 @@ const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
+if (process.env.RAILWAY_PUBLIC_DOMAIN) {
+  allowedOrigins.push(`https://${process.env.RAILWAY_PUBLIC_DOMAIN}`);
+}
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({
@@ -96,6 +103,25 @@ app.use('/api/governance', governanceRoutes);
 app.use('/api/webhooks', webhooksRoutes);
 app.use('/api/external', externalRoutes);
 app.use('/api/workflows', workflowRoutes);
+app.use('/api/integrations', integrationsRoutes);
+app.use('/api/admin/academy', adminAcademyRoutes);
+app.use('/uploads/videos', express.static(path.join(__dirname, '../uploads/videos')));
+
+// Servir build de producción del Frontend React (Vite) en Railway / producción
+const frontendDistDir = path.join(__dirname, '../../frontend/dist');
+if (fs.existsSync(frontendDistDir)) {
+  app.use(express.static(frontendDistDir));
+  app.get('*', (req, res, next) => {
+    if (
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/uploads') ||
+      req.path.startsWith('/health')
+    ) {
+      return next();
+    }
+    return res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+}
 
 // Manejador centralizado de errores
 app.use(errorHandler);

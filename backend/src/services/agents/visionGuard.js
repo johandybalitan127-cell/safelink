@@ -96,21 +96,49 @@ async function analyzeReceipt({ fileBuffer, fileName, mimeType, imageBase64, ima
     findings.push(`OCR Tesseract ejecutado (confianza ${ocrResult.confidence}%): texto extraído y sanitizado según Ley 8968.`);
   }
 
-  // 3. Validaciones locales del estándar de comprobante SINPE Móvil de Costa Rica (BCCR)
+  // 3. Validaciones forenses locales del estándar de comprobante SINPE Móvil de Costa Rica (BCCR)
   const isSinpeContext =
     textToScan.includes('sinpe') ||
     textToScan.includes('banco') ||
     textToScan.includes('comprobante') ||
     textToScan.includes('transferencia') ||
-    textToScan.includes('colones');
+    textToScan.includes('colones') ||
+    textToScan.includes('crc') ||
+    textToScan.includes('₡') ||
+    textToScan.includes('¢');
+
+  // 3.1 Inspección de metadatos binarios de la imagen (editores gráficos / plantillas)
+  if (fileBuffer && Buffer.isBuffer(fileBuffer) && fileBuffer.length > 0) {
+    const rawHeaderStr = fileBuffer.slice(0, Math.min(fileBuffer.length, 65536)).toString('latin1');
+    const editorMatch = rawHeaderStr.match(/(Adobe Photoshop|Canva|PicsArt|GIMP|Figma|Snapseed|InShot|Pixlr|Photopea)/i);
+    if (editorMatch) {
+      riskScore += 55;
+      findings.push(`Se detectaron metadatos de edición gráfica (${editorMatch[1]}) en el archivo del comprobante: alta probabilidad de SINPE falso o manipulado.`);
+    }
+  }
+
+  // 3.2 Señales de fraude SINPE o ingeniería social en el texto/notas
+  if (/(falso|fake|editad|montaje|plantilla|generador|sin acreditar|no\s+(me\s+)?llega|no\s+refleja|pagu[eé]\s+de\s+m[aá]s|devol|me\s+equivoqu[eé]\s+en\s+el\s+n[uú]mero|photoshop|canva)/i.test(textToScan)) {
+    riskScore += 50;
+    findings.push('Patrón directo de estafa con comprobante SINPE Móvil falso, editado o falsa devolución sin acreditación real.');
+  }
+  if (/(c[oó]digo.*(lleg[oó]|envi[eé]|sms|whatsapp)|n[uú]mero\s+desconocido.*c[oó]digo)/i.test(textToScan)) {
+    riskScore += 55;
+    findings.push('Intento de robo de cuenta o suplantación mediante solicitud de código de verificación.');
+  }
 
   if (isSinpeContext) {
+    const hasOfficialBank = /(bac|credomatic|bncr|banco\s+nacional|bcr|banco\s+de\s+costa\s+rica|banco\s+popular|davivienda|promerica|scotiabank|lafise|wink|coopenae|mucap|bct|improsa)/i.test(textToScan);
     const hasComprobanteId = /comprobante|referencia|n[uú]m[:.\s]*\d+|\b\d{6,}\b/i.test(textToScan);
-    const hasDate = /\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}/.test(textToScan);
+    const hasDate = /\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\b\d{1,2}:\d{2}\b/.test(textToScan);
     const hasAmount = /crc|¢|₡|colones|\$\d+|\d{1,3}[.,]\d{3}/i.test(textToScan);
 
-    if (!hasComprobanteId) {
+    if (!hasOfficialBank) {
       riskScore += 25;
+      findings.push('No se identifica el nombre de una entidad bancaria autorizada en Costa Rica (BAC, BNCR, BCR, Popular, etc.).');
+    }
+    if (!hasComprobanteId) {
+      riskScore += 30;
       findings.push('Ausencia de número de comprobante o referencia bancaria auditable de BCCR.');
     }
     if (!hasDate) {
@@ -121,12 +149,12 @@ async function analyzeReceipt({ fileBuffer, fileName, mimeType, imageBase64, ima
       riskScore += 15;
       findings.push('No se logra identificar un monto monetario legible en colones o dólares.');
     }
-    if (textToScan.includes('edit') || textToScan.includes('whatsapp') || textToScan.includes('fake') || textToScan.includes('photoshop')) {
-      riskScore += 50;
-      findings.push('Metadatos o patrones sugestivos de alteración o generación por plantillas falsas.');
+    if (ocrResult.ocrUsed && ocrResult.confidence > 0 && ocrResult.confidence < 60) {
+      riskScore += 20;
+      findings.push(`Baja nitidez o tipografía irregular detectada por OCR (confianza ${ocrResult.confidence}%): posible captura manipulada o recortada.`);
     }
   } else if (!resolvedBase64 && !imageUrl) {
-    findings.push('El documento suministrado no contiene encabezados típicos de transferencias SINPE de entidades bancarias autorizadas en Costa Rica.');
+    findings.push('El contenido suministrado no contiene encabezados típicos de un comprobante SINPE Móvil oficial de Costa Rica.');
     riskScore += 30;
   }
 
@@ -202,7 +230,7 @@ Responde SOLO en JSON válido: {"riskScore": 0-100, "findings": ["hallazgo 1"], 
   }
 
   riskScore = Math.min(100, riskScore);
-  const verdict = riskScore > 65 ? 'ALTO_RIESGO' : (riskScore > 40 ? 'POSIBLE_RIESGO' : 'SEGURO');
+  const verdict = riskScore >= 55 ? 'ALTO_RIESGO' : (riskScore >= 25 ? 'POSIBLE_RIESGO' : 'SEGURO');
 
   return {
     agent: 'visionGuard',

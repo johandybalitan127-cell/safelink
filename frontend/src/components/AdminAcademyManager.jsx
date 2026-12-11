@@ -1,0 +1,1026 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  GraduationCap,
+  Plus,
+  BookOpen,
+  Layers,
+  Video,
+  Award,
+  Users,
+  CheckCircle2,
+  Eye,
+  Copy,
+  Archive,
+  Trash2,
+  Upload,
+  ChevronDown,
+  ChevronRight,
+  FileQuestion,
+  RefreshCw,
+} from 'lucide-react';
+
+function authHeaders(json = true) {
+  const token = localStorage.getItem('safelink_token');
+  return {
+    ...(json ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+export default function AdminAcademyManager() {
+  const [tab, setTab] = useState('courses'); // courses | builder | students | certificates
+  const [courses, setCourses] = useState([]);
+  const [programs, setPrograms] = useState([]);
+  const [diplomas, setDiplomas] = useState([]);
+  const [selectableUsers, setSelectableUsers] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [students, setStudents] = useState([]);
+  const [certificates, setCertificates] = useState([]);
+  const [selectedCourse, setSelectedCourse] = useState(null);
+  const [expandedModules, setExpandedModules] = useState({});
+  const [previewMode, setPreviewMode] = useState(false);
+  const [toast, setToast] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  // Formulario otorgar título / diploma a estudiante
+  const [diplomaForm, setDiplomaForm] = useState({
+    userId: '',
+    programId: '',
+    title: 'Diploma de Formación en Ciberseguridad y Prevención de Estafas Digitales',
+    hours: 10,
+    justification: 'Cumplimiento satisfactorio del programa de formación',
+  });
+
+  // Formulario nuevo curso
+  const [showNewCourse, setShowNewCourse] = useState(false);
+  const [courseForm, setCourseForm] = useState({
+    title: '',
+    shortDescription: '',
+    category: 'Prevención Digital',
+    difficulty: 'BASICO',
+    estimatedDuration: '45 min',
+    instructor: 'Equipo SafeLink AI Costa Rica',
+    certificateEnabled: true,
+    minPassingScore: 70,
+  });
+
+  // Formularios del constructor
+  const [modForm, setModForm] = useState({ title: '', description: '', durationMinutes: 15 });
+  const [lessonForm, setLessonForm] = useState({
+    moduleId: '',
+    title: '',
+    contentType: 'TEXT',
+    contentHtml: '',
+    videoUrl: '',
+    durationMinutes: 10,
+  });
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+
+  // Formulario evaluación rápida
+  const [assessForm, setAssessForm] = useState({
+    title: '',
+    passingScore: 70,
+    questionText: '',
+    opt1: '',
+    opt2: '',
+    opt3: '',
+    correctIdx: 0,
+    explanation: '',
+  });
+
+  const notify = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 4000);
+  };
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [cRes, sRes, stRes, ceRes, pRes, dRes, uRes] = await Promise.all([
+        fetch('/api/admin/academy/courses', { headers: authHeaders() }),
+        fetch('/api/admin/academy/statistics', { headers: authHeaders() }),
+        fetch('/api/admin/academy/students', { headers: authHeaders() }),
+        fetch('/api/admin/academy/certificates', { headers: authHeaders() }),
+        fetch('/api/admin/academy/programs', { headers: authHeaders() }),
+        fetch('/api/admin/academy/diplomas', { headers: authHeaders() }),
+        fetch('/api/admin/academy/users-selectable', { headers: authHeaders() }),
+      ]);
+      const [cData, sData, stData, ceData, pData, dData, uData] = await Promise.all([
+        cRes.json(),
+        sRes.json(),
+        stRes.json(),
+        ceRes.json(),
+        pRes.json(),
+        dRes.json(),
+        uRes.json(),
+      ]);
+      if (cData.success) setCourses(cData.data || []);
+      if (sData.success) setStats(sData.data || null);
+      if (stData.success) setStudents(stData.data || []);
+      if (ceData.success) setCertificates(ceData.data || []);
+      if (pData.success) {
+        setPrograms(pData.data || []);
+        if (pData.data?.[0] && !diplomaForm.programId) {
+          setDiplomaForm((prev) => ({
+            ...prev,
+            programId: String(pData.data[0].id),
+            title: pData.data[0].diplomaTitle || prev.title,
+            hours: pData.data[0].estimatedHours || prev.hours,
+          }));
+        }
+      }
+      if (dData.success) setDiplomas(dData.data || []);
+      if (uData.success) setSelectableUsers(uData.data || []);
+    } catch (err) {
+      notify(`Error cargando datos LMS: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const openBuilder = async (courseId) => {
+    const res = await fetch(`/api/admin/academy/courses/${courseId}`, { headers: authHeaders() });
+    const data = await res.json();
+    if (data.success) {
+      setSelectedCourse(data.data);
+      const exp = {};
+      (data.data.modules || []).forEach((m) => { exp[m.id] = true; });
+      setExpandedModules(exp);
+      setPreviewMode(false);
+      setTab('builder');
+    }
+  };
+
+  const handleCreateCourse = async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/admin/academy/courses', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(courseForm),
+    });
+    const data = await res.json();
+    if (data.success) {
+      notify('Curso creado en borrador en MySQL.');
+      setShowNewCourse(false);
+      setCourseForm({
+        title: '',
+        shortDescription: '',
+        category: 'Prevención Digital',
+        difficulty: 'BASICO',
+        estimatedDuration: '45 min',
+        instructor: 'Equipo SafeLink AI Costa Rica',
+        certificateEnabled: true,
+        minPassingScore: 70,
+      });
+      await loadAll();
+      await openBuilder(data.data.id);
+    } else {
+      notify(data.message || 'Error creando curso.');
+    }
+  };
+
+  const handleChangeStatus = async (courseId, status) => {
+    const res = await fetch(`/api/admin/academy/courses/${courseId}/publish`, {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ status }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      notify(`Estado actualizado a ${status}.`);
+      await loadAll();
+      if (selectedCourse?.id === courseId) await openBuilder(courseId);
+    }
+  };
+
+  const handleDuplicate = async (courseId) => {
+    const res = await fetch(`/api/admin/academy/courses/${courseId}/duplicate`, {
+      method: 'POST',
+      headers: authHeaders(),
+    });
+    if (res.ok) {
+      notify('Curso duplicado como borrador.');
+      await loadAll();
+    }
+  };
+
+  const handleDeleteCourse = async (courseId) => {
+    const res = await fetch(`/api/admin/academy/courses/${courseId}`, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
+    const data = await res.json();
+    if (data.success) {
+      notify(data.archived ? 'Curso archivado para conservar historial.' : 'Curso eliminado.');
+      if (selectedCourse?.id === courseId) {
+        setSelectedCourse(null);
+        setTab('courses');
+      }
+      await loadAll();
+    }
+  };
+
+  const handleAddModule = async (e) => {
+    e.preventDefault();
+    if (!selectedCourse) return;
+    const res = await fetch(`/api/admin/academy/courses/${selectedCourse.id}/modules`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        ...modForm,
+        orderIndex: (selectedCourse.modules?.length || 0) + 1,
+      }),
+    });
+    if (res.ok) {
+      notify('Módulo agregado al curso.');
+      setModForm({ title: '', description: '', durationMinutes: 15 });
+      await openBuilder(selectedCourse.id);
+      await loadAll();
+    }
+  };
+
+  const handleUploadVideo = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingVideo(true);
+    try {
+      const fd = new FormData();
+      fd.append('video', file);
+      const res = await fetch('/api/admin/academy/videos/upload', {
+        method: 'POST',
+        headers: authHeaders(false),
+        body: fd,
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLessonForm((prev) => ({ ...prev, contentType: 'VIDEO', videoUrl: data.data.videoUrl }));
+        notify('Video MP4 subido correctamente.');
+      } else {
+        notify(data.message || 'Error subiendo video MP4.');
+      }
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
+  const handleAddLesson = async (e) => {
+    e.preventDefault();
+    if (!lessonForm.moduleId) {
+      notify('Selecciona un módulo para agregar la lección.');
+      return;
+    }
+    const res = await fetch(`/api/admin/academy/modules/${lessonForm.moduleId}/lessons`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(lessonForm),
+    });
+    if (res.ok) {
+      notify('Lección guardada en MySQL.');
+      setLessonForm({ moduleId: lessonForm.moduleId, title: '', contentType: 'TEXT', contentHtml: '', videoUrl: '', durationMinutes: 10 });
+      await openBuilder(selectedCourse.id);
+      await loadAll();
+    }
+  };
+
+  const handleAddAssessment = async (e) => {
+    e.preventDefault();
+    if (!selectedCourse) return;
+    const options = [assessForm.opt1, assessForm.opt2, assessForm.opt3]
+      .filter((t) => t.trim())
+      .map((text, idx) => ({ optionText: text.trim(), isCorrect: idx === Number(assessForm.correctIdx) }));
+
+    const res = await fetch('/api/admin/academy/assessments', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        courseId: selectedCourse.id,
+        title: assessForm.title,
+        passingScore: Number(assessForm.passingScore) || 70,
+        questions: [
+          {
+            questionText: assessForm.questionText,
+            questionType: 'SINGLE_CHOICE',
+            points: 100,
+            explanation: assessForm.explanation,
+            options,
+          },
+        ],
+      }),
+    });
+    if (res.ok) {
+      notify('Evaluación creada en MySQL.');
+      setAssessForm({ title: '', passingScore: 70, questionText: '', opt1: '', opt2: '', opt3: '', correctIdx: 0, explanation: '' });
+      await openBuilder(selectedCourse.id);
+    }
+  };
+
+  const handleRevokeCert = async (certId) => {
+    const res = await fetch(`/api/admin/academy/certificates/${certId}/revoke`, {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ reason: 'Revocado por administrador desde panel LMS' }),
+    });
+    if (res.ok) {
+      notify('Certificado revocado y auditado.');
+      await loadAll();
+    }
+  };
+
+  const handleIssueDiploma = async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/admin/academy/diplomas/issue', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(diplomaForm),
+    });
+    const data = await res.json();
+    if (data.success) {
+      notify(`Diploma emitido con código ${data.data.diplomaCode}.`);
+      await loadAll();
+    } else {
+      notify(data.message || 'No se pudo emitir el diploma.');
+    }
+  };
+
+  const handleDownloadAdminDiplomaPdf = async (diplomaId, code) => {
+    const token = localStorage.getItem('safelink_token');
+    const res = await fetch(`/api/admin/academy/diplomas/${diplomaId}/pdf`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      notify('Error descargando PDF del diploma.');
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `diploma-${code}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleRevokeDiploma = async (diplomaId) => {
+    const res = await fetch(`/api/admin/academy/diplomas/${diplomaId}/revoke`, {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ reason: 'Revocado por administración académica' }),
+    });
+    if (res.ok) {
+      notify('Diploma revocado y registrado en auditoría.');
+      await loadAll();
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-text-main flex items-center gap-2">
+            <GraduationCap className="w-6 h-6 text-primary" />
+            Gestión de Academia Segura (LMS)
+          </h1>
+          <p className="text-xs text-text-muted mt-0.5">
+            Administración completa de cursos, módulos, lecciones, videos MP4, evaluaciones, estudiantes y certificados en MySQL.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadAll}
+            className="px-3 py-2 rounded-xl bg-bg-card border border-border-card text-xs font-medium text-text-main hover:border-primary/40 inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualizar
+          </button>
+          <button
+            type="button"
+            onClick={() => { setTab('courses'); setShowNewCourse(true); }}
+            className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-medium hover:opacity-90 inline-flex items-center gap-1.5 shadow-sm"
+          >
+            <Plus className="w-4 h-4" /> Nuevo curso
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 text-xs text-text-main">
+          {toast}
+        </div>
+      )}
+
+      {/* KPIs Reales MySQL */}
+      {stats && (
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          {[
+            { label: 'Cursos publicados', value: stats.publishedCourses },
+            { label: 'En borrador', value: stats.draftCourses },
+            { label: 'Estudiantes inscritos', value: stats.totalEnrollments },
+            { label: 'Lecciones completadas', value: stats.completedLessons },
+            { label: 'Certificados emitidos', value: stats.issuedCertificates },
+          ].map((k) => (
+            <div key={k.label} className="p-4 rounded-2xl bg-bg-card border border-border-card">
+              <span className="text-[11px] text-text-muted block">{k.label}</span>
+              <span className="text-2xl font-semibold text-text-main">{k.value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Pestañas LMS Admin */}
+      <div className="flex flex-wrap gap-2 border-b border-border-card pb-3">
+        {[
+          { id: 'courses', label: 'Cursos', icon: BookOpen },
+          { id: 'builder', label: 'Constructor de cursos', icon: Layers },
+          { id: 'students', label: 'Estudiantes y progreso', icon: Users },
+          { id: 'certificates', label: 'Diplomas y Títulos', icon: Award },
+        ].map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium transition ${
+                tab === t.id
+                  ? 'bg-primary text-white'
+                  : 'bg-bg-card border border-border-card text-text-muted hover:text-text-main'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" /> {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: CURSOS */}
+      {tab === 'courses' && (
+        <div className="space-y-4">
+          {showNewCourse && (
+            <form onSubmit={handleCreateCourse} className="p-5 rounded-2xl bg-bg-card border border-primary/35 space-y-4">
+              <h2 className="text-sm font-semibold text-text-main">Crear nuevo curso en Academia Segura</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  required
+                  placeholder="Nombre del curso (ej. Prevención de estafas digitales en Costa Rica)"
+                  value={courseForm.title}
+                  onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
+                  className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main"
+                />
+                <input
+                  required
+                  placeholder="Categoría (ej. Phishing, SINPE Móvil, Seguridad Digital)"
+                  value={courseForm.category}
+                  onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
+                  className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main"
+                />
+                <input
+                  required
+                  placeholder="Descripción corta del curso"
+                  value={courseForm.shortDescription}
+                  onChange={(e) => setCourseForm({ ...courseForm, shortDescription: e.target.value })}
+                  className="md:col-span-2 bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main"
+                />
+                <select
+                  value={courseForm.difficulty}
+                  onChange={(e) => setCourseForm({ ...courseForm, difficulty: e.target.value })}
+                  className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main"
+                >
+                  <option value="BASICO">Nivel Básico</option>
+                  <option value="INTERMEDIO">Nivel Intermedio</option>
+                  <option value="AVANZADO">Nivel Avanzado</option>
+                </select>
+                <input
+                  placeholder="Duración estimada (ej. 45 min)"
+                  value={courseForm.estimatedDuration}
+                  onChange={(e) => setCourseForm({ ...courseForm, estimatedDuration: e.target.value })}
+                  className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button type="button" onClick={() => setShowNewCourse(false)} className="px-3.5 py-2 rounded-xl border border-border-card text-xs text-text-muted">
+                  Cancelar
+                </button>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-medium">
+                  Guardar borrador y abrir constructor
+                </button>
+              </div>
+            </form>
+          )}
+
+          {courses.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-bg-card border border-border-card text-center space-y-2">
+              <p className="text-sm font-medium text-text-main">Aún no hay cursos creados en la base de datos.</p>
+              <p className="text-xs text-text-muted">Haz clic en “Nuevo curso” para crear y publicar el primer curso de la Academia Segura.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {courses.map((c) => (
+                <div key={c.id} className="p-5 rounded-2xl bg-bg-card border border-border-card flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                        {c.difficulty} · {c.category}
+                      </span>
+                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                        c.status === 'PUBLISHED'
+                          ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                          : c.status === 'ARCHIVED'
+                          ? 'bg-zinc-500/15 text-text-muted border-border-card'
+                          : 'bg-amber-500/15 text-amber-500 border-amber-500/30'
+                      }`}>
+                        {c.status}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-semibold text-text-main">{c.title}</h3>
+                    <p className="text-xs text-text-muted line-clamp-2">{c.shortDescription}</p>
+                    <p className="text-[11px] font-mono text-text-muted">
+                      {c.modulesCount} módulos · {c.lessonsCount} lecciones · {c.enrollmentsCount} inscritos
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-border-card flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openBuilder(c.id)}
+                      className="px-2.5 py-1.5 rounded-lg bg-primary text-white text-[11px] font-medium"
+                    >
+                      Constructor
+                    </button>
+                    {c.status !== 'PUBLISHED' ? (
+                      <button
+                        type="button"
+                        onClick={() => handleChangeStatus(c.id, 'PUBLISHED')}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-[11px] font-medium"
+                      >
+                        Publicar
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleChangeStatus(c.id, 'DRAFT')}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-500 border border-amber-500/30 text-[11px] font-medium"
+                      >
+                        Despublicar
+                      </button>
+                    )}
+                    <button type="button" onClick={() => handleDuplicate(c.id)} title="Duplicar" className="p-1.5 rounded-lg border border-border-card text-text-muted hover:text-text-main">
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                    <button type="button" onClick={() => handleDeleteCourse(c.id)} title="Archivar o eliminar" className="p-1.5 rounded-lg border border-border-card text-rose-500 hover:bg-rose-500/10">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: CONSTRUCTOR VISUAL DE CURSOS */}
+      {tab === 'builder' && (
+        <div className="space-y-5">
+          {!selectedCourse ? (
+            <div className="p-8 rounded-2xl bg-bg-card border border-border-card text-center space-y-2">
+              <p className="text-sm font-medium text-text-main">Selecciona un curso desde la pestaña “Cursos” para abrir el Constructor Visual.</p>
+            </div>
+          ) : (
+            <>
+              <div className="p-4 rounded-2xl bg-bg-card border border-border-card flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-mono uppercase text-primary">Constructor de cursos · {selectedCourse.status}</span>
+                  <h2 className="text-lg font-semibold text-text-main">{selectedCourse.title}</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode((v) => !v)}
+                    className="px-3 py-1.5 rounded-xl border border-border-card text-xs font-medium text-text-main inline-flex items-center gap-1.5"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> {previewMode ? 'Volver a edición' : 'Previsualizar'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleChangeStatus(selectedCourse.id, selectedCourse.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED')}
+                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-medium"
+                  >
+                    {selectedCourse.status === 'PUBLISHED' ? 'Guardar como borrador' : 'Publicar curso'}
+                  </button>
+                </div>
+              </div>
+
+              {previewMode ? (
+                <div className="p-6 rounded-2xl bg-bg-card border border-primary/30 space-y-4">
+                  <span className="text-[11px] font-mono text-primary">VISTA PREVIA ADMINISTRATIVA (sin cambiar de rol)</span>
+                  <h3 className="text-xl font-semibold text-text-main">{selectedCourse.title}</h3>
+                  <p className="text-xs text-text-muted">{selectedCourse.shortDescription}</p>
+                  <div className="space-y-3">
+                    {(selectedCourse.modules || []).map((m, i) => (
+                      <div key={m.id} className="p-4 rounded-xl bg-bg-main border border-border-card space-y-2">
+                        <p className="text-sm font-semibold text-text-main">Módulo {i + 1}: {m.title}</p>
+                        <ul className="space-y-1 text-xs text-text-muted pl-4 list-disc">
+                          {(m.lessons || []).map((l) => (
+                            <li key={l.id}>{l.title} ({l.contentType} · {l.durationMinutes} min)</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  {/* Estructura actual del curso */}
+                  <div className="lg:col-span-7 space-y-3">
+                    {(selectedCourse.modules || []).map((mod, idx) => (
+                      <div key={mod.id} className="rounded-2xl bg-bg-card border border-border-card overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedModules((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))}
+                          className="w-full p-4 flex items-center justify-between text-left"
+                        >
+                          <div className="flex items-center gap-2">
+                            {expandedModules[mod.id] ? <ChevronDown className="w-4 h-4 text-primary" /> : <ChevronRight className="w-4 h-4 text-text-muted" />}
+                            <span className="text-sm font-semibold text-text-main">Módulo {idx + 1}: {mod.title}</span>
+                          </div>
+                          <span className="text-[11px] font-mono text-text-muted">{(mod.lessons || []).length} lecciones</span>
+                        </button>
+                        {expandedModules[mod.id] && (
+                          <div className="px-4 pb-4 space-y-2 border-t border-border-card pt-3">
+                            {(mod.lessons || []).map((les) => (
+                              <div key={les.id} className="p-3 rounded-xl bg-bg-main border border-border-card flex items-center justify-between text-xs">
+                                <div>
+                                  <p className="font-medium text-text-main">{les.title}</p>
+                                  <p className="text-[10px] font-mono text-text-muted">{les.contentType} · {les.durationMinutes} min {les.videoUrl ? '· Video adjunto' : ''}</p>
+                                </div>
+                              </div>
+                            ))}
+                            {(mod.lessons || []).length === 0 && (
+                              <p className="text-xs text-text-muted">Sin lecciones todavía. Agrégalas desde el panel derecho.</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+
+                    {(selectedCourse.assessments || []).length > 0 && (
+                      <div className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
+                          <FileQuestion className="w-4 h-4" /> Evaluaciones del curso
+                        </h3>
+                        {selectedCourse.assessments.map((a) => (
+                          <div key={a.id} className="p-3 rounded-xl bg-bg-main border border-border-card text-xs flex justify-between">
+                            <span className="font-medium text-text-main">{a.title}</span>
+                            <span className="font-mono text-text-muted">Aprobación: {a.passingScore}% · {(a.questions || []).length} preg.</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Formularios rápidos para agregar módulo, lección/video y evaluación */}
+                  <div className="lg:col-span-5 space-y-4">
+                    <form onSubmit={handleAddModule} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2.5">
+                      <h3 className="text-xs font-semibold text-text-main">1. Agregar módulo</h3>
+                      <input
+                        required
+                        placeholder="Nombre del módulo"
+                        value={modForm.title}
+                        onChange={(e) => setModForm({ ...modForm, title: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      />
+                      <input
+                        required
+                        placeholder="Descripción del módulo"
+                        value={modForm.description}
+                        onChange={(e) => setModForm({ ...modForm, description: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      />
+                      <button type="submit" className="w-full py-2 rounded-xl bg-primary text-white text-xs font-medium">
+                        Guardar módulo
+                      </button>
+                    </form>
+
+                    <form onSubmit={handleAddLesson} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2.5">
+                      <h3 className="text-xs font-semibold text-text-main">2. Agregar lección o video MP4</h3>
+                      <select
+                        required
+                        value={lessonForm.moduleId}
+                        onChange={(e) => setLessonForm({ ...lessonForm, moduleId: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      >
+                        <option value="">Selecciona el módulo...</option>
+                        {(selectedCourse.modules || []).map((m) => (
+                          <option key={m.id} value={m.id}>{m.title}</option>
+                        ))}
+                      </select>
+                      <input
+                        required
+                        placeholder="Título de la lección"
+                        value={lessonForm.title}
+                        onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      />
+                      <select
+                        value={lessonForm.contentType}
+                        onChange={(e) => setLessonForm({ ...lessonForm, contentType: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      >
+                        <option value="TEXT">Texto educativo</option>
+                        <option value="VIDEO">Video educativo (MP4 / YouTube)</option>
+                        <option value="CASE_STUDY">Caso práctico Costa Rica</option>
+                        <option value="PDF">Documento PDF</option>
+                        <option value="LINK">Enlace educativo</option>
+                      </select>
+                      <textarea
+                        rows={3}
+                        placeholder="Contenido educativo (HTML seguro o texto)"
+                        value={lessonForm.contentHtml}
+                        onChange={(e) => setLessonForm({ ...lessonForm, contentHtml: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      />
+                      <div className="flex items-center gap-2">
+                        <label className="cursor-pointer px-3 py-2 rounded-xl bg-bg-main border border-border-card text-[11px] text-text-main inline-flex items-center gap-1.5">
+                          <Upload className="w-3.5 h-3.5 text-primary" />
+                          {uploadingVideo ? 'Subiendo...' : 'Subir MP4 (NotebookLM)'}
+                          <input type="file" accept="video/mp4" onChange={handleUploadVideo} className="hidden" />
+                        </label>
+                        {lessonForm.videoUrl && <span className="text-[10px] font-mono text-emerald-500 truncate">{lessonForm.videoUrl}</span>}
+                      </div>
+                      <button type="submit" className="w-full py-2 rounded-xl bg-primary text-white text-xs font-medium">
+                        Guardar lección
+                      </button>
+                    </form>
+
+                    <form onSubmit={handleAddAssessment} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2.5">
+                      <h3 className="text-xs font-semibold text-text-main">3. Crear evaluación del curso</h3>
+                      <input
+                        required
+                        placeholder="Título de la evaluación"
+                        value={assessForm.title}
+                        onChange={(e) => setAssessForm({ ...assessForm, title: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      />
+                      <input
+                        required
+                        placeholder="Pregunta"
+                        value={assessForm.questionText}
+                        onChange={(e) => setAssessForm({ ...assessForm, questionText: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      />
+                      <input required placeholder="Opción 1" value={assessForm.opt1} onChange={(e) => setAssessForm({ ...assessForm, opt1: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main" />
+                      <input required placeholder="Opción 2" value={assessForm.opt2} onChange={(e) => setAssessForm({ ...assessForm, opt2: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main" />
+                      <select value={assessForm.correctIdx} onChange={(e) => setAssessForm({ ...assessForm, correctIdx: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main">
+                        <option value={0}>Respuesta correcta: Opción 1</option>
+                        <option value={1}>Respuesta correcta: Opción 2</option>
+                      </select>
+                      <button type="submit" className="w-full py-2 rounded-xl bg-primary text-white text-xs font-medium">
+                        Guardar evaluación
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: ESTUDIANTES Y PROGRESO */}
+      {tab === 'students' && (
+        <div className="rounded-2xl bg-bg-card border border-border-card overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border-card text-[11px] uppercase text-text-muted">
+              <tr>
+                <th className="p-3.5">Estudiante</th>
+                <th className="p-3.5">Curso</th>
+                <th className="p-3.5">Progreso</th>
+                <th className="p-3.5">Estado</th>
+                <th className="p-3.5">Certificado</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-card">
+              {students.map((st) => (
+                <tr key={st.enrollmentId}>
+                  <td className="p-3.5 font-medium text-text-main">{st.student?.fullName || 'Usuario'}</td>
+                  <td className="p-3.5 text-text-muted">{st.course?.title}</td>
+                  <td className="p-3.5 font-mono text-text-main">{st.progressPercent}%</td>
+                  <td className="p-3.5">{st.status}</td>
+                  <td className="p-3.5 font-mono text-primary">{st.certificateCode || '—'}</td>
+                </tr>
+              ))}
+              {students.length === 0 && (
+                <tr><td colSpan={5} className="p-6 text-center text-text-muted">Aún no hay estudiantes inscritos en cursos.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB 4: DIPLOMAS, TÍTULOS Y CERTIFICADOS */}
+      {tab === 'certificates' && (
+        <div className="space-y-6">
+          {/* Formulario para otorgar diploma/título a un estudiante */}
+          <form onSubmit={handleIssueDiploma} className="p-5 rounded-2xl bg-bg-card border border-primary/35 space-y-4">
+            <div>
+              <h2 className="text-sm font-semibold text-text-main flex items-center gap-2">
+                <Award className="w-4 h-4 text-primary" />
+                Otorgar título / diploma a un estudiante
+              </h2>
+              <p className="text-[11px] text-text-muted mt-0.5">
+                Emite un diploma verificable con código único y PDF descargable A4 horizontal (acción auditada en MySQL).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] text-text-muted mb-1">Estudiante</label>
+                <select
+                  required
+                  value={diplomaForm.userId}
+                  onChange={(e) => setDiplomaForm({ ...diplomaForm, userId: e.target.value })}
+                  className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                >
+                  <option value="">Selecciona un estudiante...</option>
+                  {selectableUsers.map((u) => (
+                    <option key={u.id} value={u.id}>{u.fullName} ({u.email})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-text-muted mb-1">Programa de formación</label>
+                <select
+                  required
+                  value={diplomaForm.programId}
+                  onChange={(e) => {
+                    const selected = programs.find((p) => String(p.id) === e.target.value);
+                    setDiplomaForm({
+                      ...diplomaForm,
+                      programId: e.target.value,
+                      title: selected?.diplomaTitle || diplomaForm.title,
+                      hours: selected?.estimatedHours || diplomaForm.hours,
+                    });
+                  }}
+                  className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                >
+                  <option value="">Selecciona un programa...</option>
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>{p.title}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-[11px] text-text-muted mb-1">Nombre del título / diploma</label>
+                <input
+                  required
+                  value={diplomaForm.title}
+                  onChange={(e) => setDiplomaForm({ ...diplomaForm, title: e.target.value })}
+                  placeholder="Diploma de Formación en Ciberseguridad y Prevención de Estafas Digitales"
+                  className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-text-muted mb-1">Horas de formación</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={diplomaForm.hours}
+                  onChange={(e) => setDiplomaForm({ ...diplomaForm, hours: Number(e.target.value) })}
+                  className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-text-muted mb-1">Justificación (auditoría)</label>
+                <input
+                  value={diplomaForm.justification}
+                  onChange={(e) => setDiplomaForm({ ...diplomaForm, justification: e.target.value })}
+                  className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-medium hover:opacity-90 transition"
+              >
+                Otorgar título y generar diploma PDF
+              </button>
+            </div>
+          </form>
+
+          {/* Tabla de Diplomas emitidos */}
+          <div className="rounded-2xl bg-bg-card border border-border-card overflow-x-auto">
+            <div className="p-4 border-b border-border-card text-xs font-semibold text-text-main">
+              Diplomas de Formación emitidos ({diplomas.length})
+            </div>
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border-card text-[11px] uppercase text-text-muted">
+                <tr>
+                  <th className="p-3.5">Código</th>
+                  <th className="p-3.5">Estudiante</th>
+                  <th className="p-3.5">Título / Programa</th>
+                  <th className="p-3.5">Estado</th>
+                  <th className="p-3.5">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-card">
+                {diplomas.map((dip) => (
+                  <tr key={dip.id}>
+                    <td className="p-3.5 font-mono text-primary">{dip.diplomaCode}</td>
+                    <td className="p-3.5 text-text-main font-medium">{dip.studentNameSnapshot}</td>
+                    <td className="p-3.5 text-text-muted">{dip.title}</td>
+                    <td className="p-3.5">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${dip.revoked ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'}`}>
+                        {dip.revoked ? 'Revocado' : 'Válido'}
+                      </span>
+                    </td>
+                    <td className="p-3.5 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadAdminDiplomaPdf(dip.id, dip.diplomaCode)}
+                        className="px-2.5 py-1 rounded-lg bg-primary/15 text-primary text-[11px] font-medium"
+                      >
+                        PDF
+                      </button>
+                      <a
+                        href={`/verify-certificate/${encodeURIComponent(dip.diplomaCode)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-lg border border-border-card text-text-main text-[11px]"
+                      >
+                        Verificar
+                      </a>
+                      {!dip.revoked && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevokeDiploma(dip.id)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 text-[11px] font-medium"
+                        >
+                          Revocar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {diplomas.length === 0 && (
+                  <tr><td colSpan={5} className="p-6 text-center text-text-muted">Aún no se han emitido diplomas finales.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Tabla de Certificados individuales por curso */}
+          <div className="rounded-2xl bg-bg-card border border-border-card overflow-x-auto">
+            <div className="p-4 border-b border-border-card text-xs font-semibold text-text-main">
+              Certificados individuales por curso ({certificates.length})
+            </div>
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border-card text-[11px] uppercase text-text-muted">
+                <tr>
+                  <th className="p-3.5">Código único</th>
+                  <th className="p-3.5">Estudiante</th>
+                  <th className="p-3.5">Curso</th>
+                  <th className="p-3.5">Estado</th>
+                  <th className="p-3.5">Acción</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-card">
+                {certificates.map((cert) => (
+                  <tr key={cert.id}>
+                    <td className="p-3.5 font-mono text-primary">{cert.certificateCode}</td>
+                    <td className="p-3.5 text-text-main">{cert.student?.fullName}</td>
+                    <td className="p-3.5 text-text-muted">{cert.course?.title}</td>
+                    <td className="p-3.5">{cert.revoked ? 'Revocado' : 'Vigente'}</td>
+                    <td className="p-3.5">
+                      {!cert.revoked && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevokeCert(cert.id)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 text-[11px] font-medium"
+                        >
+                          Revocar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {certificates.length === 0 && (
+                  <tr><td colSpan={5} className="p-6 text-center text-text-muted">Aún no se han emitido certificados individuales.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

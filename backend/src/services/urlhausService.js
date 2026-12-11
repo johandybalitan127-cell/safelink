@@ -52,12 +52,17 @@ async function checkUrl(targetUrl) {
 
   try {
     const body = new URLSearchParams({ url: cleanUrl });
+    const headers = {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Accept': 'application/json'
+    };
+    const authKey = (process.env.URLHAUS_AUTH_KEY || '').trim();
+    if (authKey) {
+      headers['Auth-Key'] = authKey;
+    }
     const response = await fetch(URLHAUS_API_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Accept': 'application/json'
-      },
+      headers,
       body: body.toString(),
       signal: controller.signal
     });

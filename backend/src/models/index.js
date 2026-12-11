@@ -235,10 +235,14 @@ const SecurityReport = sequelize.define('SecurityReport', {
 // 14. Módulos de la Academia SafeLink
 const AcademyModule = sequelize.define('AcademyModule', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  courseId: { type: DataTypes.INTEGER, allowNull: true, field: 'course_id' },
   title: { type: DataTypes.STRING(150), allowNull: false },
   slug: { type: DataTypes.STRING(100), allowNull: false, unique: true },
   description: { type: DataTypes.TEXT, allowNull: false },
   icon: { type: DataTypes.STRING(50), defaultValue: 'shield' },
+  durationMinutes: { type: DataTypes.INTEGER, defaultValue: 15, field: 'duration_minutes' },
+  objectives: { type: DataTypes.TEXT, allowNull: true },
+  status: { type: DataTypes.ENUM('DRAFT', 'PUBLISHED', 'ARCHIVED'), defaultValue: 'PUBLISHED' },
   orderIndex: { type: DataTypes.INTEGER, defaultValue: 1, field: 'order_index' },
   isPublished: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_published' }
 }, {
@@ -253,10 +257,20 @@ const AcademyLesson = sequelize.define('AcademyLesson', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   moduleId: { type: DataTypes.INTEGER, allowNull: false, field: 'module_id' },
   title: { type: DataTypes.STRING(150), allowNull: false },
+  description: { type: DataTypes.STRING(500), allowNull: true },
+  contentType: {
+    type: DataTypes.ENUM('TEXT', 'VIDEO', 'IMAGE', 'INFOGRAPHIC', 'PDF', 'RESOURCE', 'ACTIVITY', 'ASSESSMENT', 'CASE_STUDY', 'LINK'),
+    defaultValue: 'TEXT',
+    field: 'content_type'
+  },
   contentHtml: { type: DataTypes.TEXT, allowNull: false, field: 'content_html' },
-  interactiveQuiz: { type: DataTypes.JSON, allowNull: false, field: 'interactive_quiz' },
+  videoUrl: { type: DataTypes.STRING(500), allowNull: true, field: 'video_url' },
+  resourceUrl: { type: DataTypes.STRING(500), allowNull: true, field: 'resource_url' },
+  interactiveQuiz: { type: DataTypes.JSON, allowNull: false, defaultValue: [], field: 'interactive_quiz' },
   crCaseStudy: { type: DataTypes.TEXT, allowNull: true, field: 'cr_case_study' },
   durationMinutes: { type: DataTypes.INTEGER, defaultValue: 10, field: 'duration_minutes' },
+  status: { type: DataTypes.ENUM('DRAFT', 'PUBLISHED', 'ARCHIVED'), defaultValue: 'PUBLISHED' },
+  isRequired: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_required' },
   orderIndex: { type: DataTypes.INTEGER, defaultValue: 1, field: 'order_index' }
 }, {
   tableName: 'academy_lessons',
@@ -396,6 +410,71 @@ UserProgress.belongsTo(User, { foreignKey: 'userId', as: 'user', onDelete: 'CASC
 AcademyLesson.hasMany(UserProgress, { foreignKey: 'lessonId', as: 'userProgress', onDelete: 'CASCADE' });
 UserProgress.belongsTo(AcademyLesson, { foreignKey: 'lessonId', as: 'lesson', onDelete: 'CASCADE' });
 
+// Modelos y relaciones LMS (Academia Segura Administrable)
+const {
+  AcademyCourse,
+  AcademyEnrollment,
+  AcademyAssessment,
+  AcademyQuestion,
+  AcademyQuestionOption,
+  AcademyAttempt,
+  AcademyCertificate
+} = require('./lmsModels');
+
+AcademyCourse.hasMany(AcademyModule, { foreignKey: 'courseId', as: 'modules', onDelete: 'CASCADE' });
+AcademyModule.belongsTo(AcademyCourse, { foreignKey: 'courseId', as: 'course', onDelete: 'CASCADE' });
+
+AcademyCourse.hasMany(AcademyEnrollment, { foreignKey: 'courseId', as: 'enrollments', onDelete: 'CASCADE' });
+AcademyEnrollment.belongsTo(AcademyCourse, { foreignKey: 'courseId', as: 'course', onDelete: 'CASCADE' });
+User.hasMany(AcademyEnrollment, { foreignKey: 'userId', as: 'enrollments', onDelete: 'CASCADE' });
+AcademyEnrollment.belongsTo(User, { foreignKey: 'userId', as: 'student', onDelete: 'CASCADE' });
+
+AcademyCourse.hasMany(AcademyAssessment, { foreignKey: 'courseId', as: 'assessments', onDelete: 'CASCADE' });
+AcademyAssessment.belongsTo(AcademyCourse, { foreignKey: 'courseId', as: 'course', onDelete: 'CASCADE' });
+AcademyModule.hasMany(AcademyAssessment, { foreignKey: 'moduleId', as: 'assessments', onDelete: 'SET NULL' });
+AcademyAssessment.belongsTo(AcademyModule, { foreignKey: 'moduleId', as: 'module', onDelete: 'SET NULL' });
+
+AcademyAssessment.hasMany(AcademyQuestion, { foreignKey: 'assessmentId', as: 'questions', onDelete: 'CASCADE' });
+AcademyQuestion.belongsTo(AcademyAssessment, { foreignKey: 'assessmentId', as: 'assessment', onDelete: 'CASCADE' });
+AcademyQuestion.hasMany(AcademyQuestionOption, { foreignKey: 'questionId', as: 'options', onDelete: 'CASCADE' });
+AcademyQuestionOption.belongsTo(AcademyQuestion, { foreignKey: 'questionId', as: 'question', onDelete: 'CASCADE' });
+
+AcademyAssessment.hasMany(AcademyAttempt, { foreignKey: 'assessmentId', as: 'attempts', onDelete: 'CASCADE' });
+AcademyAttempt.belongsTo(AcademyAssessment, { foreignKey: 'assessmentId', as: 'assessment', onDelete: 'CASCADE' });
+User.hasMany(AcademyAttempt, { foreignKey: 'userId', as: 'assessmentAttempts', onDelete: 'CASCADE' });
+AcademyAttempt.belongsTo(User, { foreignKey: 'userId', as: 'student', onDelete: 'CASCADE' });
+
+AcademyCourse.hasMany(AcademyCertificate, { foreignKey: 'courseId', as: 'certificates', onDelete: 'CASCADE' });
+AcademyCertificate.belongsTo(AcademyCourse, { foreignKey: 'courseId', as: 'course', onDelete: 'CASCADE' });
+User.hasMany(AcademyCertificate, { foreignKey: 'userId', as: 'certificates', onDelete: 'CASCADE' });
+AcademyCertificate.belongsTo(User, { foreignKey: 'userId', as: 'student', onDelete: 'CASCADE' });
+
+// Programas de formación y Diplomas PDF
+const {
+  AcademyProgram,
+  AcademyProgramCourse,
+  AcademyProgramEnrollment,
+  AcademyDiploma
+} = require('./programModels');
+
+AcademyProgram.hasMany(AcademyProgramCourse, { foreignKey: 'programId', as: 'programCourses', onDelete: 'CASCADE' });
+AcademyProgramCourse.belongsTo(AcademyProgram, { foreignKey: 'programId', as: 'program', onDelete: 'CASCADE' });
+AcademyCourse.hasMany(AcademyProgramCourse, { foreignKey: 'courseId', as: 'programLinks', onDelete: 'CASCADE' });
+AcademyProgramCourse.belongsTo(AcademyCourse, { foreignKey: 'courseId', as: 'course', onDelete: 'CASCADE' });
+
+AcademyProgram.hasMany(AcademyProgramEnrollment, { foreignKey: 'programId', as: 'enrollments', onDelete: 'CASCADE' });
+AcademyProgramEnrollment.belongsTo(AcademyProgram, { foreignKey: 'programId', as: 'program', onDelete: 'CASCADE' });
+User.hasMany(AcademyProgramEnrollment, { foreignKey: 'userId', as: 'programEnrollments', onDelete: 'CASCADE' });
+AcademyProgramEnrollment.belongsTo(User, { foreignKey: 'userId', as: 'student', onDelete: 'CASCADE' });
+
+AcademyProgram.hasMany(AcademyDiploma, { foreignKey: 'programId', as: 'diplomas', onDelete: 'CASCADE' });
+AcademyDiploma.belongsTo(AcademyProgram, { foreignKey: 'programId', as: 'program', onDelete: 'CASCADE' });
+User.hasMany(AcademyDiploma, { foreignKey: 'userId', as: 'diplomas', onDelete: 'CASCADE' });
+AcademyDiploma.belongsTo(User, { foreignKey: 'userId', as: 'student', onDelete: 'CASCADE' });
+
+AcademyProgram.hasMany(AcademyAssessment, { foreignKey: 'programId', as: 'finalExams', onDelete: 'SET NULL' });
+AcademyAssessment.belongsTo(AcademyProgram, { foreignKey: 'programId', as: 'program', onDelete: 'SET NULL' });
+
 module.exports = {
   sequelize,
   Role,
@@ -413,6 +492,17 @@ module.exports = {
   SecurityReport,
   AcademyModule,
   AcademyLesson,
+  AcademyCourse,
+  AcademyEnrollment,
+  AcademyAssessment,
+  AcademyQuestion,
+  AcademyQuestionOption,
+  AcademyAttempt,
+  AcademyCertificate,
+  AcademyProgram,
+  AcademyProgramCourse,
+  AcademyProgramEnrollment,
+  AcademyDiploma,
   AgentExecution,
   UserProgress,
   WorkflowExecution,
