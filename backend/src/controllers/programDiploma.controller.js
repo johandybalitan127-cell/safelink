@@ -20,6 +20,8 @@ const {
 } = require('../models');
 const { slugify } = require('../utils/htmlSanitizer');
 const { generateDiplomaPdfBuffer } = require('../services/diplomaPdfService');
+const { store, isDbUnavailableError } = require('../services/demoStore');
+const { lmsStore, getCourseWithTree, createDemoDiploma } = require('../services/lmsDemoStore');
 
 async function audit(req, action, resourceType, resourceId, details = {}) {
   try {
@@ -168,6 +170,13 @@ async function adminListPrograms(req, res) {
     });
     return res.json({ success: true, data: programs });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const data = lmsStore.programs.map((p) => ({
+        ...p,
+        programCourses: p.courseIds.map((cid, i) => ({ courseId: cid, orderIndex: i + 1, course: lmsStore.courses.find((c) => c.id === cid) }))
+      }));
+      return res.json({ success: true, data });
+    }
     return res.status(500).json({ success: false, message: 'Error listando programas.', error: err.message });
   }
 }
@@ -272,6 +281,9 @@ async function adminListDiplomas(req, res) {
     });
     return res.json({ success: true, data: diplomas });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      return res.json({ success: true, data: lmsStore.diplomas });
+    }
     return res.status(500).json({ success: false, message: 'Error listando diplomas.', error: err.message });
   }
 }
@@ -284,6 +296,9 @@ async function adminListSelectableStudents(req, res) {
     });
     return res.json({ success: true, data: users });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      return res.json({ success: true, data: store.users.map((u) => ({ id: u.id, fullName: u.fullName, email: u.email })) });
+    }
     return res.status(500).json({ success: false, message: 'Error listando estudiantes.', error: err.message });
   }
 }
@@ -372,6 +387,10 @@ async function adminIssueDiploma(req, res) {
 
     return res.status(201).json({ success: true, data: diploma });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const dip = createDemoDiploma(req.body || {});
+      return res.status(201).json({ success: true, data: dip });
+    }
     return res.status(500).json({ success: false, message: 'Error emitiendo diploma.', error: err.message });
   }
 }
@@ -403,6 +422,14 @@ async function adminDownloadDiplomaPdf(req, res) {
     res.setHeader('Content-Disposition', `attachment; filename="diploma-${diploma.diplomaCode}.pdf"`);
     return res.send(pdfBuffer);
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const dip = lmsStore.diplomas.find((d) => d.id === Number(req.params.id));
+      if (!dip) return res.status(404).json({ success: false, message: 'Diploma no encontrado.' });
+      const pdfBuffer = await generateDiplomaPdfBuffer(dip, lmsStore.programs[0]);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="diploma-${dip.diplomaCode}.pdf"`);
+      return res.send(pdfBuffer);
+    }
     return res.status(500).json({ success: false, message: 'Error generando PDF del diploma.', error: err.message });
   }
 }
@@ -419,6 +446,13 @@ async function userListPrograms(req, res) {
     });
     return res.json({ success: true, data: programs });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const data = lmsStore.programs.map((p) => ({
+        ...p,
+        programCourses: p.courseIds.map((cid, i) => ({ courseId: cid, orderIndex: i + 1, course: lmsStore.courses.find((c) => c.id === cid) }))
+      }));
+      return res.json({ success: true, data });
+    }
     return res.status(500).json({ success: false, message: 'Error consultando programas.', error: err.message });
   }
 }
@@ -467,6 +501,42 @@ async function userGetProgramDetail(req, res) {
       }
     });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const prog = lmsStore.programs.find((p) => p.id === Number(req.params.id)) || lmsStore.programs[0];
+      const courses = prog.courseIds.map((cid) => {
+        const c = getCourseWithTree(cid, true);
+        return {
+          courseId: c.id,
+          title: c.title,
+          isSequential: true,
+          completed: cid === 1,
+          progressPercent: cid === 1 ? 100 : (cid === 3 ? 66 : 0),
+          modules: c.modules.map((m, idx) => ({
+            id: m.id,
+            title: m.title,
+            orderIndex: m.orderIndex,
+            locked: cid !== 1 && idx > 0,
+            lessonsCount: m.lessons.length,
+            completedLessonsCount: cid === 1 ? m.lessons.length : 0
+          }))
+        };
+      });
+      const dip = lmsStore.diplomas.find((d) => d.userId === req.user.id && d.programId === prog.id && !d.revoked) || null;
+      return res.json({
+        success: true,
+        data: {
+          program: prog,
+          enrolled: true,
+          overallProgress: dip ? 100 : 28,
+          courses,
+          finalExamUnlocked: true,
+          finalExamPassed: Boolean(dip),
+          finalExam: lmsStore.assessments[0],
+          missingRequirements: [],
+          diploma: dip
+        }
+      });
+    }
     return res.status(500).json({ success: false, message: 'Error cargando programa.', error: err.message });
   }
 }
@@ -629,6 +699,14 @@ async function userDownloadDiplomaPdf(req, res) {
     res.setHeader('Content-Disposition', `attachment; filename="diploma-${diploma.diplomaCode}.pdf"`);
     return res.send(pdfBuffer);
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const dip = lmsStore.diplomas.find((d) => d.id === Number(req.params.id));
+      if (!dip) return res.status(404).json({ success: false, message: 'Diploma no encontrado.' });
+      const pdfBuffer = await generateDiplomaPdfBuffer(dip, lmsStore.programs[0]);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="diploma-${dip.diplomaCode}.pdf"`);
+      return res.send(pdfBuffer);
+    }
     return res.status(500).json({ success: false, message: 'Error generando PDF del diploma.', error: err.message });
   }
 }
@@ -688,6 +766,29 @@ async function verifyCertificatePublic(req, res) {
       message: 'El código de certificación no existe en los registros de Academia Segura.'
     });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const code = String(req.params.code || '').trim();
+      const dip = lmsStore.diplomas.find((d) => d.diplomaCode === code);
+      if (dip) {
+        return res.json({
+          success: true,
+          type: 'DIPLOMA',
+          status: dip.revoked ? 'Revocado' : 'Válido',
+          valid: !dip.revoked,
+          data: {
+            code: dip.diplomaCode,
+            programName: dip.programTitleSnapshot,
+            title: dip.title,
+            institution: 'Academia Segura — SafeLink AI',
+            issuedAt: dip.issuedAt,
+            hours: dip.hoursSnapshot,
+            studentName: dip.studentNameSnapshot,
+            disclaimer: 'Diploma privado de finalización emitido por SafeLink AI. No constituye título universitario ni acreditación oficial.'
+          }
+        });
+      }
+      return res.status(404).json({ success: false, status: 'No encontrado', valid: false });
+    }
     return res.status(500).json({ success: false, message: 'Error verificando certificación.', error: err.message });
   }
 }

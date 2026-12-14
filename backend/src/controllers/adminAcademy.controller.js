@@ -18,6 +18,8 @@ const {
   UserProgress
 } = require('../models');
 const { sanitizeLessonHtml, slugify } = require('../utils/htmlSanitizer');
+const { store, isDbUnavailableError } = require('../services/demoStore');
+const { lmsStore, nextLmsId, getCourseWithTree, findDemoUser } = require('../services/lmsDemoStore');
 
 async function logAdminAudit(req, action, resourceType, resourceId, details = {}) {
   try {
@@ -63,6 +65,10 @@ async function listCourses(req, res) {
 
     return res.json({ success: true, data });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const data = lmsStore.courses.map((c) => getCourseWithTree(c.id));
+      return res.json({ success: true, data });
+    }
     return res.status(500).json({ success: false, message: 'Error listando cursos.', error: err.message });
   }
 }
@@ -99,6 +105,11 @@ async function getCourseDetail(req, res) {
     }
     return res.json({ success: true, data: course });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const c = getCourseWithTree(req.params.id);
+      if (!c) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      return res.json({ success: true, data: c });
+    }
     return res.status(500).json({ success: false, message: 'Error consultando curso.', error: err.message });
   }
 }
@@ -156,6 +167,24 @@ async function createCourse(req, res) {
     await logAdminAudit(req, 'LMS_CREATE_COURSE', 'academy_courses', course.id, { title: course.title, status: course.status });
     return res.status(201).json({ success: true, data: course });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const created = {
+        id: nextLmsId(lmsStore.courses),
+        title: String(req.body.title).trim(),
+        slug: `${slugify(req.body.title)}-${Date.now().toString(36)}`,
+        shortDescription: String(req.body.shortDescription).trim(),
+        category: req.body.category || 'Prevención Digital',
+        difficulty: req.body.difficulty || 'BASICO',
+        estimatedDuration: req.body.estimatedDuration || '30 min',
+        instructor: req.body.instructor || 'Equipo SafeLink AI Costa Rica',
+        status: req.body.status || 'DRAFT',
+        orderIndex: lmsStore.courses.length + 1,
+        certificateEnabled: req.body.certificateEnabled !== false,
+        minPassingScore: Number(req.body.minPassingScore) || 80
+      };
+      lmsStore.courses.push(created);
+      return res.status(201).json({ success: true, data: created });
+    }
     return res.status(500).json({ success: false, message: 'Error creando curso.', error: err.message });
   }
 }
@@ -206,6 +235,12 @@ async function publishCourse(req, res) {
     await logAdminAudit(req, `LMS_STATUS_${nextStatus}`, 'academy_courses', course.id, { status: nextStatus });
     return res.json({ success: true, data: course });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const c = lmsStore.courses.find((x) => x.id === Number(req.params.id));
+      if (!c) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      c.status = req.body?.status || 'PUBLISHED';
+      return res.json({ success: true, data: c });
+    }
     return res.status(500).json({ success: false, message: 'Error cambiando estado del curso.', error: err.message });
   }
 }
@@ -565,6 +600,25 @@ async function listStudents(req, res) {
 
     return res.json({ success: true, data });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const data = lmsStore.enrollments.map((en) => {
+        const student = findDemoUser(en.userId);
+        const course = lmsStore.courses.find((c) => c.id === en.courseId);
+        const dip = lmsStore.diplomas.find((d) => d.userId === en.userId && !d.revoked);
+        return {
+          enrollmentId: en.id,
+          student,
+          course,
+          status: en.status,
+          progressPercent: en.progressPercent,
+          enrolledAt: en.enrolledAt,
+          lastActivityAt: en.lastActivityAt,
+          attemptsCount: lmsStore.attempts.filter((a) => a.userId === en.userId).length,
+          certificateCode: dip ? dip.diplomaCode : null
+        };
+      });
+      return res.json({ success: true, data });
+    }
     return res.status(500).json({ success: false, message: 'Error consultando estudiantes.', error: err.message });
   }
 }
@@ -617,6 +671,25 @@ async function getStatistics(req, res) {
       }
     });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      return res.json({
+        success: true,
+        data: {
+          totalUsers: store.users.length,
+          activeUsers: store.users.filter((u) => u.isActive).length,
+          totalAnalyses: store.analysisRequests.length,
+          threatsDetected: store.analysisResults.filter((r) => r.verdict !== 'SEGURO').length,
+          publishedCourses: lmsStore.courses.filter((c) => c.status === 'PUBLISHED').length,
+          draftCourses: lmsStore.courses.filter((c) => c.status === 'DRAFT').length,
+          archivedCourses: lmsStore.courses.filter((c) => c.status === 'ARCHIVED').length,
+          totalEnrollments: lmsStore.enrollments.length,
+          completedLessons: store.userProgress.filter((p) => p.completed).length,
+          issuedCertificates: lmsStore.diplomas.filter((d) => !d.revoked).length + lmsStore.certificates.filter((c) => !c.revoked).length,
+          activeAlerts: store.communityAlerts.length,
+          activeAgents: store.systemAgents.length
+        }
+      });
+    }
     return res.status(500).json({ success: false, message: 'Error calculando estadísticas.', error: err.message });
   }
 }
@@ -632,6 +705,9 @@ async function listCertificates(req, res) {
     });
     return res.json({ success: true, data: certs });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      return res.json({ success: true, data: lmsStore.certificates });
+    }
     return res.status(500).json({ success: false, message: 'Error listando certificados.', error: err.message });
   }
 }

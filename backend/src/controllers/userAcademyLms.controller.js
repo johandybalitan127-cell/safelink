@@ -1,5 +1,7 @@
 const crypto = require('crypto');
 const { Op } = require('sequelize');
+const { store, isDbUnavailableError } = require('../services/demoStore');
+const { lmsStore, nextLmsId, getCourseWithTree } = require('../services/lmsDemoStore');
 const {
   User,
   AcademyCourse,
@@ -139,6 +141,16 @@ async function listPublishedCourses(req, res) {
 
     return res.json({ success: true, data: formatted });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const q = String(req.query.search || '').toLowerCase();
+      const diff = String(req.query.difficulty || '');
+      const data = lmsStore.courses
+        .filter((c) => c.status === 'PUBLISHED')
+        .filter((c) => (!diff || c.difficulty === diff))
+        .filter((c) => (!q || c.title.toLowerCase().includes(q) || c.shortDescription.toLowerCase().includes(q)))
+        .map((c) => getCourseWithTree(c.id, true));
+      return res.json({ success: true, data });
+    }
     return res.status(500).json({ success: false, message: 'Error consultando cursos publicados.', error: err.message });
   }
 }
@@ -199,6 +211,11 @@ async function getPublishedCourseDetail(req, res) {
 
     return res.json({ success: true, data: course });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const c = getCourseWithTree(req.params.id, true);
+      if (!c || c.status !== 'PUBLISHED') return res.status(404).json({ success: false, message: 'Curso no disponible.' });
+      return res.json({ success: true, data: c });
+    }
     return res.status(500).json({ success: false, message: 'Error cargando detalle del curso.', error: err.message });
   }
 }
@@ -225,6 +242,15 @@ async function enrollInCourse(req, res) {
       data: enrollment
     });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const cid = Number(req.params.id);
+      let en = lmsStore.enrollments.find((e) => e.userId === req.user.id && e.courseId === cid);
+      if (!en) {
+        en = { id: nextLmsId(lmsStore.enrollments), userId: req.user.id, courseId: cid, status: 'ACTIVE', progressPercent: 0, enrolledAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() };
+        lmsStore.enrollments.push(en);
+      }
+      return res.status(201).json({ success: true, data: en });
+    }
     return res.status(500).json({ success: false, message: 'Error al inscribirse en el curso.', error: err.message });
   }
 }
@@ -241,6 +267,12 @@ async function getMyCourses(req, res) {
     });
     return res.json({ success: true, data: enrollments });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const data = lmsStore.enrollments
+        .filter((e) => e.userId === req.user.id)
+        .map((e) => ({ ...e, course: lmsStore.courses.find((c) => c.id === e.courseId) }));
+      return res.json({ success: true, data });
+    }
     return res.status(500).json({ success: false, message: 'Error consultando mis cursos.', error: err.message });
   }
 }
@@ -265,6 +297,18 @@ async function getMyProgress(req, res) {
       }
     });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const completed = store.userProgress.filter((p) => p.userId === req.user.id && p.completed);
+      return res.json({
+        success: true,
+        data: {
+          completedLessonIds: completed.map((p) => p.lessonId),
+          lessonsCompletedCount: completed.length,
+          enrollments: lmsStore.enrollments.filter((e) => e.userId === req.user.id),
+          certificatesCount: lmsStore.certificates.filter((c) => c.userId === req.user.id && !c.revoked).length
+        }
+      });
+    }
     return res.status(500).json({ success: false, message: 'Error consultando progreso.', error: err.message });
   }
 }
@@ -411,6 +455,9 @@ async function getMyCertificates(req, res) {
     });
     return res.json({ success: true, data: certs });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      return res.json({ success: true, data: lmsStore.certificates.filter((c) => c.userId === req.user.id && !c.revoked) });
+    }
     return res.status(500).json({ success: false, message: 'Error consultando certificados.', error: err.message });
   }
 }
