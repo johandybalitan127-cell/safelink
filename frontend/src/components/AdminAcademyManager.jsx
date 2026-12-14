@@ -18,6 +18,8 @@ import {
   FileQuestion,
   RefreshCw,
   Sparkles,
+  Send,
+  MessageSquare,
 } from 'lucide-react';
 
 function authHeaders(json = true) {
@@ -115,6 +117,17 @@ export default function AdminAcademyManager() {
   const [aiQuizCount, setAiQuizCount] = useState(5);
   const [aiQuizLoading, setAiQuizLoading] = useState(false);
   const [aiOptionLoadingIdx, setAiOptionLoadingIdx] = useState(null);
+
+  // Chat Box interactivo con el Agente IA del Constructor de Cursos
+  const [aiChatMessages, setAiChatMessages] = useState([
+    {
+      role: 'assistant',
+      text: '¡Hola! Soy tu Agente IA de Academia Segura. Pídeme por chat:\n• "Créame un módulo sobre SINPE Móvil con 6 preguntas"\n• "Agrega 6 preguntas sobre phishing bancario"\n• "Escribe las opciones de respuesta para la pregunta: ¿Qué es el phishing?"',
+      badge: 'Listo',
+    },
+  ]);
+  const [aiChatInput, setAiChatInput] = useState('');
+  const [aiChatLoading, setAiChatLoading] = useState(false);
 
   const notify = (msg) => {
     setToast(msg);
@@ -351,6 +364,90 @@ export default function AdminAcademyManager() {
     } else {
       const errData = await res.json().catch(() => ({}));
       notify(errData.message || `No se pudo guardar la lección (HTTP ${res.status}).`);
+    }
+  };
+
+  const handleSendAiChat = async (e, presetText = null) => {
+    if (e) e.preventDefault();
+    const text = (presetText !== null ? presetText : aiChatInput).trim();
+    if (!text || !selectedCourse || aiChatLoading) return;
+
+    const nextHistory = [...aiChatMessages, { role: 'user', text }];
+    setAiChatMessages(nextHistory);
+    if (presetText === null) setAiChatInput('');
+    setAiChatLoading(true);
+
+    try {
+      const res = await fetch(`/api/admin/academy/courses/${selectedCourse.id}/ai-chat`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          message: text,
+          history: nextHistory.slice(-8),
+          currentQuestions: quizQuestions,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        const errMsg = data.message || `Error del agente IA (HTTP ${res.status}).`;
+        setAiChatMessages((prev) => [...prev, { role: 'assistant', text: errMsg, badge: 'Error' }]);
+        notify(errMsg);
+        return;
+      }
+
+      const payload = data.data || {};
+      let badge = 'Respuesta IA';
+
+      if (payload.action === 'CREATE_MODULE' && payload.created?.module) {
+        badge = `✅ Módulo creado (${payload.created.lessons?.length || 0} lecc. · ${payload.created.assessment?.questions?.length || 0} preg.)`;
+        notify(`Módulo "${payload.created.module.title}" creado automáticamente desde el chat IA.`);
+        await openBuilder(selectedCourse.id);
+        await loadAll();
+      } else if (payload.action === 'ADD_QUESTIONS' && Array.isArray(payload.questions) && payload.questions.length > 0) {
+        setQuizQuestions((prev) => {
+          const nonEmpty = prev.filter((q) => q.questionText.trim());
+          return [...nonEmpty, ...payload.questions];
+        });
+        badge = `✅ +${payload.questions.length} preguntas agregadas al quiz`;
+        notify(`Se agregaron ${payload.questions.length} preguntas con 4 opciones al formulario del quiz.`);
+      } else if (payload.action === 'WRITE_OPTIONS' && Array.isArray(payload.questions) && payload.questions.length > 0) {
+        const generatedQ = payload.questions[0];
+        const targetIdx = Number(payload.targetQuestionIndex);
+        setQuizQuestions((prev) => {
+          if (targetIdx >= 0 && targetIdx < prev.length) {
+            return prev.map((item, idx) =>
+              idx === targetIdx
+                ? {
+                    ...item,
+                    questionText: item.questionText.trim() || generatedQ.questionText,
+                    options: generatedQ.options.slice(0, 4),
+                    correctIdx: generatedQ.correctIdx,
+                    explanation: generatedQ.explanation || item.explanation,
+                  }
+                : item
+            );
+          }
+          const firstEmpty = prev.findIndex((item) => !item.questionText.trim());
+          if (firstEmpty >= 0) {
+            return prev.map((item, idx) => (idx === firstEmpty ? generatedQ : item));
+          }
+          return [...prev, generatedQ];
+        });
+        badge = '✅ 4 opciones redactadas y aplicadas';
+        notify('El agente IA escribió las 4 opciones de respuesta y las aplicó al quiz.');
+      }
+
+      setAiChatMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: payload.reply || 'Solicitud completada.', badge },
+      ]);
+    } catch (err) {
+      setAiChatMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: `Error de conexión: ${err.message}`, badge: 'Error' },
+      ]);
+    } finally {
+      setAiChatLoading(false);
     }
   };
 
@@ -952,8 +1049,87 @@ export default function AdminAcademyManager() {
                     )}
                   </div>
 
-                  {/* Formularios rápidos + Agente IA para crear módulos, lecciones y quizzes */}
+                  {/* Formularios rápidos + Chat Box del Agente IA para crear módulos, lecciones y quizzes */}
                   <div className="lg:col-span-5 space-y-4">
+                    {/* CHAT BOX INTERACTIVO DEL AGENTE IA */}
+                    <div className="rounded-2xl bg-gradient-to-br from-primary/15 via-bg-card to-bg-card border border-primary/45 overflow-hidden shadow-lg">
+                      <div className="px-4 py-3 border-b border-primary/25 flex items-center justify-between gap-2 bg-primary/10">
+                        <div className="flex items-center gap-2">
+                          <MessageSquare className="w-4 h-4 text-primary" />
+                          <div>
+                            <h3 className="text-xs font-semibold text-text-main">Chat Agente IA · Constructor de Cursos</h3>
+                            <p className="text-[10px] text-text-muted">Crea módulos, +5 preguntas y opciones de respuesta chateando</p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/20 text-primary">DeepSeek AI</span>
+                      </div>
+
+                      <div className="p-3 space-y-2.5 max-h-64 overflow-y-auto bg-bg-main/40">
+                        {aiChatMessages.map((m, idx) => (
+                          <div
+                            key={idx}
+                            className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
+                          >
+                            <div
+                              className={`max-w-[92%] rounded-2xl px-3 py-2 text-xs whitespace-pre-line ${
+                                m.role === 'user'
+                                  ? 'bg-primary text-white rounded-br-sm'
+                                  : 'bg-bg-card border border-border-card text-text-main rounded-bl-sm'
+                              }`}
+                            >
+                              {m.text}
+                              {m.badge && m.role === 'assistant' && (
+                                <span className="mt-1.5 inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                                  {m.badge}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        {aiChatLoading && (
+                          <div className="text-[11px] font-mono text-primary animate-pulse px-2">
+                            Agente IA escribiendo y aplicando cambios...
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Sugerencias rápidas de 1 clic */}
+                      <div className="px-3 pt-2 flex flex-wrap gap-1.5">
+                        {[
+                          'Créame un módulo sobre estafas por WhatsApp con 6 preguntas',
+                          'Agrega 6 preguntas sobre SINPE Móvil al quiz',
+                          'Escribe las 4 opciones para la pregunta 1',
+                        ].map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            disabled={aiChatLoading}
+                            onClick={() => handleSendAiChat(null, chip)}
+                            className="text-[10px] px-2.5 py-1 rounded-full bg-bg-card border border-border-card text-text-muted hover:text-primary hover:border-primary/40 transition disabled:opacity-50"
+                          >
+                            {chip}
+                          </button>
+                        ))}
+                      </div>
+
+                      <form onSubmit={handleSendAiChat} className="p-3 flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={aiChatInput}
+                          onChange={(e) => setAiChatInput(e.target.value)}
+                          placeholder="Escribe al agente IA (ej. Crea módulo o escribe opciones...)"
+                          className="flex-1 bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:border-primary"
+                        />
+                        <button
+                          type="submit"
+                          disabled={aiChatLoading || !aiChatInput.trim()}
+                          className="px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                        </button>
+                      </form>
+                    </div>
+
                     {/* AGENTE IA CREADOR AUTOMÁTICO DE MÓDULOS Y QUIZZES */}
                     <form onSubmit={handleAiGenerateModule} className="p-4 rounded-2xl bg-gradient-to-br from-primary/15 via-bg-card to-bg-card border border-primary/40 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">

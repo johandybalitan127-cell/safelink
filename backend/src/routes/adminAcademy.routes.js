@@ -72,6 +72,7 @@ router.patch('/attempts/:id/grade', ctrl.gradeQuizAttempt);
 
 // Agente IA creador automático de módulos, lecciones, preguntas y opciones (DeepSeek API)
 router.post('/courses/:id/ai-generate-module', ctrl.aiGenerateModule);
+router.post('/courses/:id/ai-chat', ctrl.aiChatBuilder);
 router.post('/ai-generate-questions', ctrl.aiGenerateQuestions);
 
 // Estudiantes, estadísticas y certificados

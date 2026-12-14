@@ -20,7 +20,7 @@ const {
 const { sanitizeLessonHtml, slugify } = require('../utils/htmlSanitizer');
 const { store, isDbUnavailableError } = require('../services/demoStore');
 const { lmsStore, nextLmsId, getCourseWithTree, findDemoUser } = require('../services/lmsDemoStore');
-const { generateModuleWithAI, generateQuizQuestionsWithAI } = require('../services/academyAiAgent');
+const { generateModuleWithAI, generateQuizQuestionsWithAI, chatCourseBuilderAgent } = require('../services/academyAiAgent');
 
 async function logAdminAudit(req, action, resourceType, resourceId, details = {}) {
   try {
@@ -1226,6 +1226,195 @@ async function aiGenerateQuestions(req, res) {
   }
 }
 
+async function aiChatBuilder(req, res) {
+  try {
+    const courseId = Number(req.params.id);
+    const { message = '', history = [], currentQuestions = [] } = req.body || {};
+
+    if (!String(message || '').trim()) {
+      return res.status(400).json({ success: false, message: 'Escribe un mensaje para el agente IA.' });
+    }
+
+    let courseTitle = 'Academia Segura SafeLink AI';
+    let modules = [];
+    let useDemoFallback = false;
+
+    try {
+      const course = await AcademyCourse.findByPk(courseId, {
+        include: [{ model: AcademyModule, as: 'modules' }]
+      });
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      }
+      courseTitle = course.title;
+      modules = (course.modules || []).map((m) => ({ id: m.id, title: m.title }));
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      useDemoFallback = true;
+      const demoCourse = getCourseWithTree(courseId);
+      if (!demoCourse) {
+        return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      }
+      courseTitle = demoCourse.title;
+      modules = (demoCourse.modules || []).map((m) => ({ id: m.id, title: m.title }));
+    }
+
+    const ai = await chatCourseBuilderAgent({
+      courseTitle,
+      modules,
+      currentQuestions,
+      message: String(message).trim(),
+      history
+    });
+
+    let created = null;
+    if (ai.action === 'CREATE_MODULE' && ai.moduleData) {
+      const md = ai.moduleData;
+      if (useDemoFallback) {
+        const modOrder = lmsStore.modules.filter((m) => m.courseId === courseId).length + 1;
+        const createdMod = {
+          id: nextLmsId(lmsStore.modules),
+          courseId,
+          title: md.moduleTitle,
+          description: md.moduleDescription,
+          durationMinutes: md.durationMinutes,
+          orderIndex: modOrder,
+          status: 'PUBLISHED'
+        };
+        lmsStore.modules.push(createdMod);
+
+        const createdLessons = md.lessons.map((l, idx) => {
+          const les = {
+            id: nextLmsId(lmsStore.lessons),
+            moduleId: createdMod.id,
+            title: l.title,
+            contentType: 'TEXT',
+            contentHtml: sanitizeLessonHtml(l.contentHtml),
+            durationMinutes: l.durationMinutes || 10,
+            orderIndex: idx + 1,
+            status: 'PUBLISHED',
+            isRequired: true
+          };
+          lmsStore.lessons.push(les);
+          return les;
+        });
+
+        let createdAssessment = null;
+        if (md.questions.length > 0) {
+          createdAssessment = {
+            id: nextLmsId(lmsStore.assessments),
+            courseId,
+            moduleId: createdMod.id,
+            isFinalExam: false,
+            title: md.quizTitle,
+            passingScore: md.passingScore || 80,
+            maxAttempts: 3,
+            timeLimitMinutes: 20,
+            status: 'PUBLISHED',
+            questions: md.questions.map((q, qi) => {
+              const qId = Date.now() + qi * 10;
+              return {
+                id: qId,
+                questionText: q.questionText,
+                questionType: 'SINGLE_CHOICE',
+                points: Math.round(100 / md.questions.length),
+                explanation: q.explanation,
+                options: q.options.map((optText, oi) => ({
+                  id: qId * 10 + (oi + 1),
+                  optionText: optText,
+                  isCorrect: oi === q.correctIdx,
+                  orderIndex: oi + 1
+                }))
+              };
+            })
+          };
+          lmsStore.assessments.push(createdAssessment);
+        }
+        created = { module: createdMod, lessons: createdLessons, assessment: createdAssessment };
+      } else {
+        const existingMods = await AcademyModule.count({ where: { courseId } });
+        const createdMod = await AcademyModule.create({
+          courseId,
+          title: md.moduleTitle,
+          slug: `${slugify(md.moduleTitle)}-${Date.now().toString(36)}`,
+          description: md.moduleDescription,
+          durationMinutes: md.durationMinutes,
+          orderIndex: existingMods + 1,
+          status: 'PUBLISHED',
+          isPublished: true
+        });
+        const createdLessons = [];
+        for (let i = 0; i < md.lessons.length; i++) {
+          const l = md.lessons[i];
+          const les = await AcademyLesson.create({
+            moduleId: createdMod.id,
+            title: l.title,
+            contentType: 'TEXT',
+            contentHtml: sanitizeLessonHtml(l.contentHtml),
+            interactiveQuiz: [],
+            durationMinutes: l.durationMinutes || 10,
+            status: 'PUBLISHED',
+            isRequired: true,
+            orderIndex: i + 1
+          });
+          createdLessons.push(les);
+        }
+        let createdAssessment = null;
+        if (md.questions.length > 0) {
+          createdAssessment = await AcademyAssessment.create({
+            courseId,
+            moduleId: createdMod.id,
+            title: md.quizTitle,
+            passingScore: md.passingScore || 80,
+            maxAttempts: 3,
+            timeLimitMinutes: 20,
+            status: 'PUBLISHED'
+          });
+          const ptsPerQ = Math.round(100 / md.questions.length);
+          for (let qi = 0; qi < md.questions.length; qi++) {
+            const q = md.questions[qi];
+            const createdQ = await AcademyQuestion.create({
+              assessmentId: createdAssessment.id,
+              questionText: q.questionText,
+              questionType: 'SINGLE_CHOICE',
+              points: ptsPerQ,
+              explanation: q.explanation,
+              orderIndex: qi + 1
+            });
+            for (let oi = 0; oi < q.options.length; oi++) {
+              await AcademyQuestionOption.create({
+                questionId: createdQ.id,
+                optionText: q.options[oi],
+                isCorrect: oi === q.correctIdx,
+                orderIndex: oi + 1
+              });
+            }
+          }
+        }
+        created = { module: createdMod, lessons: createdLessons, assessment: createdAssessment };
+      }
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        reply: ai.reply,
+        action: ai.action,
+        targetQuestionIndex: ai.targetQuestionIndex,
+        questions: ai.questions,
+        created,
+        provider: ai.provider,
+        model: ai.model
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: err.message || 'Error en el chat del agente IA.'
+    });
+  }
+}
+
 module.exports = {
   listCourses,
   getCourseDetail,
@@ -1249,5 +1438,6 @@ module.exports = {
   listQuizAttempts,
   gradeQuizAttempt,
   aiGenerateModule,
-  aiGenerateQuestions
+  aiGenerateQuestions,
+  aiChatBuilder
 };
