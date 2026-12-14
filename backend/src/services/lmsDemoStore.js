@@ -176,27 +176,449 @@ const lmsStore = {
     { id: 21, courseId: 7, title: 'Recuperación y prevención', description: 'Cambio de claves y revisión de sesiones.', orderIndex: 3, status: 'PUBLISHED' }
   ],
   lessons: [
-    { id: 1, moduleId: 1, title: 'Qué es la ciberseguridad cotidiana', contentType: 'TEXT', contentHtml: '<p>La ciberseguridad protege tus cuentas bancarias, mensajería y datos personales en Costa Rica.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 2, moduleId: 2, title: 'Datos personales y Ley N.° 8968', contentType: 'TEXT', contentHtml: '<p>Resguarda tu cédula, cuentas IBAN y contraseñas; verifica siempre quién solicita tus datos.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 3, moduleId: 3, title: 'Contraseñas seguras y 2FA', contentType: 'TEXT', contentHtml: '<p>Activa la verificación en dos pasos en WhatsApp, correo y banca en línea.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 4, moduleId: 4, title: 'Señales de advertencia de phishing', contentType: 'TEXT', contentHtml: '<p>Desconfía de correos o SMS que amenazan con bloquear tu cuenta hoy.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 5, moduleId: 5, title: 'Dominios clonados y acortadores', contentType: 'TEXT', contentHtml: '<p>Revisa el dominio raíz exacto antes de ingresar credenciales.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 6, moduleId: 6, title: 'Cómo analizar un enlace en LinkGuard', contentType: 'TEXT', contentHtml: '<p>Pega el enlace sospechoso sin abrirlo en tu navegador y evalúa las señales de riesgo.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 7, moduleId: 7, title: 'Uso seguro de SINPE Móvil', contentType: 'TEXT', contentHtml: '<p>Configura límites diarios prudentes y activa notificaciones bancarias.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 8, moduleId: 8, title: 'Señales de un comprobante SINPE falso', contentType: 'TEXT', contentHtml: '<p><strong>Importante:</strong> Ninguna imagen garantiza por sí sola que la transferencia se realizó; confirma siempre en tu app bancaria oficial.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 9, moduleId: 9, title: 'Confirmación bancaria antes de entregar productos', contentType: 'TEXT', contentHtml: '<p>Revisa tus movimientos acreditados antes de entregar mercadería o hacer devoluciones.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 10, moduleId: 10, title: 'Manipulación emocional y falsas urgencias', contentType: 'TEXT', contentHtml: '<p>Los estafadores apelan al miedo o la prisa para evitar que verifiques.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 11, moduleId: 11, title: 'Video educativo: Cómo detectar estafas digitales', contentType: 'VIDEO', contentHtml: '<p>Aprende a identificar los engaños más frecuentes en WhatsApp, SMS y llamadas.</p>', videoUrl: '/videos/estafas-digitales.mp4', durationMinutes: 8, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 12, moduleId: 12, title: 'Análisis de mensajes con ScamGuard', contentType: 'TEXT', contentHtml: '<p>Pega el mensaje sospechoso en ScamGuard para identificar vectores de engaño.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 13, moduleId: 13, title: 'Privacidad en redes sociales', contentType: 'TEXT', contentHtml: '<p>Limita la información pública de tu perfil y evita exponer documentos.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 14, moduleId: 14, title: 'Perfiles clonados y suplantación', contentType: 'TEXT', contentHtml: '<p>Confirma por llamada directa si un conocido te pide dinero desde un perfil nuevo.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 15, moduleId: 15, title: 'Navegación segura en dispositivos', contentType: 'TEXT', contentHtml: '<p>Mantén tu teléfono actualizado y evita enlaces de sorteos desconocidos.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 16, moduleId: 16, title: 'IA preventiva: beneficios y límites', contentType: 'TEXT', contentHtml: '<p>La IA apoya la detección temprana pero siempre se complementa con verificación oficial.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 17, moduleId: 17, title: 'Deepfakes y audios manipulados', contentType: 'TEXT', contentHtml: '<p>Usa una palabra clave familiar ante llamadas urgentes sospechosas.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 18, moduleId: 18, title: 'Ecosistema de agentes SafeLink AI', contentType: 'TEXT', contentHtml: '<p>LinkGuard, MailGuard, ScamGuard, VisionGuard, OfferGuard y CallGuard trabajan para protegerte.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 19, moduleId: 19, title: 'Señales de compromiso de cuenta', contentType: 'TEXT', contentHtml: '<p>Revisa alertas de inicio de sesión o movimientos desconocidos de inmediato.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 20, moduleId: 20, title: 'Protocolo ante una estafa en Costa Rica', contentType: 'TEXT', contentHtml: '<p>Contacta a tu banco, guarda evidencias y denuncia ante el OIJ (800-8000-645).</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true },
-    { id: 21, moduleId: 21, title: 'Recuperación y cierre de sesiones', contentType: 'TEXT', contentHtml: '<p>Cambia tus contraseñas desde un equipo seguro y cierra sesiones abiertas.</p>', durationMinutes: 10, orderIndex: 1, status: 'PUBLISHED', isRequired: true }
+    // CURSO 1: Fundamentos de ciberseguridad
+    {
+      id: 1,
+      moduleId: 1,
+      title: 'Qué es la ciberseguridad cotidiana',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. ¿Qué protege la ciberseguridad en tu vida diaria?</h4>',
+        '<p>La ciberseguridad tiene como objetivo principal <strong>proteger tus cuentas bancarias, dispositivos, mensajería y datos personales contra accesos no autorizados, robos y fraudes digitales</strong>.</p>',
+        '<h4>2. ¿Por qué los estafadores crean sensación de urgencia?</h4>',
+        '<p>Una de las tácticas más frecuentes en Costa Rica es generar miedo o prisa extrema (por ejemplo, avisos falsos de cierre de cuenta en minutos). Lo hacen <strong>para evitar que verifiques la información con calma</strong>.</p>',
+        '<h4>3. Puntos clave para estudiar antes del quiz</h4>',
+        '<ul>',
+        '<li><strong>Wi-Fi públicas abiertas:</strong> evita ingresar a la banca en línea desde redes públicas sin cifrado, ya que terceros pueden interceptar el tráfico o redirigirte a portales falsos. Usa tus datos móviles o una red de confianza.</li>',
+        '<li><strong>Premios inesperados:</strong> desconfía de correos o mensajes que anuncian premios sin haber participado; no abras enlaces ni envíes cédula o cuentas bancarias.</li>',
+        '<li><strong>Contraseñas seguras:</strong> utiliza frases largas y únicas (mínimo 12 caracteres con letras, números y símbolos), distintas para cada servicio.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 2,
+      moduleId: 2,
+      title: 'Datos personales y Ley N.° 8968',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Protección legal en Costa Rica</h4>',
+        '<p>En Costa Rica, la <strong>Ley N.° 8968 de Protección de la Persona frente al Tratamiento de sus Datos Personales</strong> resguarda tu privacidad y regula cómo las organizaciones pueden recopilar y usar tu información.</p>',
+        '<h4>2. Resguardo de identidad digital</h4>',
+        '<p>Nunca envíes fotografías de tu <strong>cédula de identidad, cuentas IBAN, tarjetas ni contraseñas</strong> a desconocidos por WhatsApp o redes sociales, aunque digan representar a un banco o institución. Esos datos se utilizan para suplantar tu identidad o abrir cuentas fraudulentas.</p>',
+        '<h4>3. Puntos clave para estudiar antes del quiz</h4>',
+        '<ul>',
+        '<li>La <strong>Ley N.° 8968</strong> protege tus datos personales en Costa Rica.</li>',
+        '<li>Evita hacer trámites bancarios en redes <strong>Wi-Fi públicas abiertas</strong>.</li>',
+        '<li>Desconfía de <strong>premios o sorteos inesperados</strong> que soliciten datos personales o pagos previos.</li>',
+        '<li>Crea <strong>contraseñas largas y únicas</strong> (no uses tu cédula ni nombres obvios).</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 3,
+      moduleId: 3,
+      title: 'Contraseñas seguras y verificación en dos pasos (2FA)',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Doble barrera para tus cuentas</h4>',
+        '<p>La mejor práctica para proteger tu banca en línea, correo y WhatsApp es <strong>combinar contraseñas únicas y largas con la verificación en dos pasos (2FA)</strong>. Así, aunque alguien descubra tu clave, no podrá ingresar sin el segundo factor.</p>',
+        '<h4>2. Códigos de 6 dígitos (OTP / SMS)</h4>',
+        '<p><strong>Ningún banco, ministerio ni soporte técnico legítimo te pedirá dictar un código de 6 dígitos</strong> que llegó a tu celular por SMS o WhatsApp. Si alguien te lo solicita, corta la comunicación de inmediato: intentan secuestrar tu cuenta.</p>',
+        '<h4>3. Puntos clave para estudiar antes del quiz</h4>',
+        '<ul>',
+        '<li>Activa <strong>2FA</strong> en WhatsApp, correo electrónico y aplicaciones bancarias.</li>',
+        '<li><strong>Jamás compartas códigos OTP</strong> de 6 dígitos con terceros.</li>',
+        '<li>Usa contraseñas distintas en cada cuenta, con letras, números y símbolos.</li>',
+        '<li>No uses Wi-Fi públicas abiertas para transacciones bancarias y desconfía de premios inesperados.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    // CURSO 2: Detección de enlaces peligrosos
+    {
+      id: 4,
+      moduleId: 4,
+      title: 'Señales de advertencia de phishing',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. ¿Qué es el phishing?</h4>',
+        '<p>El <strong>phishing</strong> es un engaño digital mediante el cual los atacantes <strong>suplantan a instituciones legítimas</strong> (bancos, Correos de Costa Rica, Hacienda, CCSS) para robar contraseñas, códigos bancarios o dinero.</p>',
+        '<h4>2. Señales clásicas de advertencia</h4>',
+        '<ul>',
+        '<li><strong>Amenazas urgentes:</strong> mensajes que advierten bloqueo inmediato de tu cuenta e incluyen un enlace externo para "verificar" tus datos.</li>',
+        '<li><strong>Dominio principal sospechoso:</strong> revisa siempre el dominio exacto justo antes de la primera barra <code>/</code> (por ejemplo, <code>bcr-premios-cr.info</code> NO es oficial).</li>',
+        '<li><strong>Mito del candado HTTPS:</strong> el candado HTTPS solo cifra la conexión; <strong>muchos sitios de phishing también tienen candado HTTPS</strong>, por lo que no garantiza que la página sea legítima.</li>',
+        '</ul>',
+        '<p><strong>Regla de oro:</strong> nunca hagas clic en enlaces sospechosos; analízalos primero en <strong>LinkGuard</strong> y entra manualmente al sitio oficial de tu banco.</p>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 5,
+      moduleId: 5,
+      title: 'Dominios clonados y acortadores de enlaces',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Cómo leer una dirección web (URL)</h4>',
+        '<p>Antes de ingresar credenciales, inspecciona siempre el <strong>dominio principal exacto antes de la primera barra "/"</strong>. En Costa Rica, las entidades oficiales utilizan dominios verificados como <code>.fi.cr</code> (bancos) o <code>.go.cr</code> (instituciones públicas).</p>',
+        '<h4>2. Ejemplos de suplantación</h4>',
+        '<ul>',
+        '<li><strong>Sospechoso:</strong> <code>https://bncr-verificacion-urgente-cr.xyz/login</code> o <code>bcr-premios-cr.info</code> (dominios genéricos no oficiales).</li>',
+        '<li><strong>Enlaces acortados (bit.ly, tinyurl):</strong> ten mucha precaución cuando provienen de desconocidos porque <strong>ocultan el destino real del sitio web</strong>.</li>',
+        '<li><strong>Candado HTTPS:</strong> recuerda que sitios fraudulentos también pueden tener candado HTTPS; no es prueba de autenticidad.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 6,
+      moduleId: 6,
+      title: 'Cómo analizar un enlace en LinkGuard',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Análisis preventivo antes de hacer clic</h4>',
+        '<p>Si recibes un enlace dudoso por SMS, correo o WhatsApp, <strong>cópialo sin abrirlo en tu navegador y pégalo en LinkGuard de SafeLink AI</strong> para evaluar señales de phishing, dominios clonados y reputación.</p>',
+        '<h4>2. Interpretación responsable de resultados</h4>',
+        '<ul>',
+        '<li>Un resultado de <strong>"riesgo bajo" NO garantiza al 100 % que el sitio sea seguro</strong>: siempre debes verificar el origen y nunca entregar claves ni tokens sin confirmar en el canal oficial.</li>',
+        '<li>Revisa el <strong>dominio principal antes de la primera barra "/"</strong> y no te confíes únicamente del candado HTTPS.</li>',
+        '<li>Ante dominios como <code>bcr-premios-cr.info</code>, no hagas clic y consulta directamente en la página oficial de tu banco.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    // CURSO 3: Prevención de estafas con SINPE Móvil
+    {
+      id: 7,
+      moduleId: 7,
+      title: 'Uso seguro de SINPE Móvil',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Medidas preventivas esenciales</h4>',
+        '<p>SINPE Móvil es una herramienta muy práctica en Costa Rica, pero debes protegerla configurando <strong>límites diarios prudentes</strong> y manteniendo activas las <strong>notificaciones bancarias</strong> de cada movimiento.</p>',
+        '<h4>2. Recibir un SINPE Móvil nunca requiere enlaces</h4>',
+        '<ul>',
+        '<li><strong>Para recibir dinero por SINPE Móvil jamás debes abrir enlaces ni digitar usuario, contraseña o token bancario.</strong></li>',
+        '<li>Si llega un SMS diciendo que tu SINPE Móvil fue bloqueado con un enlace, ignóralo y consulta directamente en la app o línea oficial de tu banco.</li>',
+        '<li><strong>Devoluciones falsas:</strong> nunca devuelvas dinero de un supuesto "SINPE equivocado" sin verificar primero en tu app bancaria que el depósito real esté acreditado.</li>',
+        '<li>Puedes usar <strong>VisionGuard OCR &amp; Vision</strong> para inspeccionar capturas sospechosas, confirmando siempre luego en tu app bancaria.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 8,
+      moduleId: 8,
+      title: 'Señales de un comprobante SINPE falso',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Una captura de pantalla NO confirma un pago</h4>',
+        '<p><strong>Importante:</strong> Ninguna imagen o captura de pantalla puede confirmar por sí sola que una transferencia SINPE Móvil se realizó realmente. Existen aplicaciones que generan comprobantes falsos en segundos; <strong>solo tu aplicación bancaria oficial confirma el depósito</strong>.</p>',
+        '<h4>2. Señales visuales de manipulación</h4>',
+        '<ul>',
+        '<li>Tipografías inconsistentes, mala alineación de montos o fechas, errores ortográficos y, sobre todo, <strong>ausencia del depósito reflejado en tu cuenta bancaria</strong>.</li>',
+        '<li>Nunca abras enlaces en SMS que aseguren que tu SINPE fue bloqueado.</li>',
+        '<li>Desconfía de solicitudes urgentes de devolución por supuestos "SINPE equivocados".</li>',
+        '<li>Apóyate en <strong>VisionGuard OCR &amp; Vision</strong> para detectar señales de fraude visual, pero confirma siempre el saldo real en tu banco.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 9,
+      moduleId: 9,
+      title: 'Confirmación bancaria antes de entregar productos',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Protocolo para comercios y ventas personales</h4>',
+        '<p>Si vendes un artículo y el comprador te envía un comprobante SINPE pidiendo entregar de inmediato a un mensajero o Uber Flash, <strong>verifica primero el saldo acreditado directamente en tu app bancaria oficial antes de entregar el producto</strong>.</p>',
+        '<h4>2. Estafa de la "transferencia de más por error"</h4>',
+        '<ul>',
+        '<li>Si alguien afirma que te transfirió de más por error y exige que devuelvas la diferencia ya, <strong>revisa tus movimientos reales en el banco y no devuelvas nada si el dinero no está acreditado</strong>.</li>',
+        '<li>Ignora cualquier SMS con enlace sobre bloqueos de SINPE Móvil.</li>',
+        '<li>Utiliza <strong>VisionGuard OCR &amp; Vision</strong> como apoyo para revisar comprobantes sospechosos, complementado siempre con tu app bancaria.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    // CURSO 4: Mensajes fraudulentos e ingeniería social
+    {
+      id: 10,
+      moduleId: 10,
+      title: 'Manipulación emocional y falsas urgencias',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. ¿Qué es la ingeniería social?</h4>',
+        '<p>La <strong>ingeniería social</strong> es la manipulación psicológica que utilizan los estafadores (apelando al miedo, la urgencia extrema o promesas irreales de dinero fácil) para que la víctima entregue datos o realice pagos voluntariamente.</p>',
+        '<h4>2. Modalidades frecuentes en Costa Rica</h4>',
+        '<ul>',
+        '<li><strong>Falso funcionario:</strong> supuestos empleados de Hacienda, bancos, CCSS o municipalidad exigiendo actualizar datos o trámites de Firma Digital en llamada.</li>',
+        '<li><strong>Llamada tripartita / falso contador municipal:</strong> modalidad clásica de estafa carcelaria; <strong>cuelga de inmediato</strong>.</li>',
+        '<li><strong>Presión para no colgar:</strong> los estafadores te piden no colgar mientras haces gestiones para mantenerte bajo presión e impedir que consultes con un familiar o con tu banco real.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 11,
+      moduleId: 11,
+      title: 'Video educativo: Estafas por WhatsApp, SMS y correo',
+      contentType: 'VIDEO',
+      contentHtml: [
+        '<h4>1. Engaños frecuentes en mensajería</h4>',
+        '<p>Observa el video educativo y repasa las señales clave de estafas por SMS, WhatsApp y llamadas en Costa Rica:</p>',
+        '<ul>',
+        '<li><strong>SMS de paquete retenido (Correos):</strong> nunca abras el enlace ni ingreses datos de tarjeta; verifica únicamente en el sitio o línea oficial.</li>',
+        '<li><strong>Familiar desde "número nuevo" pidiendo SINPE urgente:</strong> llama directamente al número habitual de tu familiar para confirmar antes de transferir.</li>',
+        '<li><strong>Llamada tripartita con falso contador municipal:</strong> es una modalidad clásica de estafa; cuelga de inmediato.</li>',
+        '<li><strong>Presión para no colgar y manipulación emocional:</strong> desconfía siempre del miedo, la urgencia extrema o promesas irreales.</li>',
+        '</ul>'
+      ].join(''),
+      videoUrl: '/videos/estafas-digitales.mp4',
+      durationMinutes: 8,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 12,
+      moduleId: 12,
+      title: 'Análisis de mensajes con ScamGuard',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Cómo usar ScamGuard de SafeLink AI</h4>',
+        '<p><strong>ScamGuard</strong> analiza el texto de mensajes sospechosos recibidos por WhatsApp, SMS o redes sociales para detectar patrones de estafa, suplantación e ingeniería social.</p>',
+        '<h4>2. Buenas prácticas al analizar y reportar</h4>',
+        '<ul>',
+        '<li><strong>Nunca compartas tus claves, pines ni códigos personales</strong> al reportar o analizar un mensaje; pega únicamente el texto sospechoso recibido.</li>',
+        '<li>Cuelga de inmediato ante llamadas tripartitas de supuestos contadores municipales o funcionarios que te impiden colgar.</li>',
+        '<li>Reconoce detonantes emocionales como miedo, urgencia extrema o promesas irreales de dinero fácil.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    // CURSO 5: Seguridad en redes sociales
+    {
+      id: 13,
+      moduleId: 13,
+      title: 'Privacidad en redes sociales',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Qué evitar publicar de forma abierta</h4>',
+        '<p>Configura tus perfiles en modo privado y evita exponer <strong>documentos de identidad, ubicación en tiempo real, boletos con QR o datos familiares sensibles</strong>.</p>',
+        '<h4>2. Blindaje de tus cuentas sociales</h4>',
+        '<ul>',
+        '<li>Activa la <strong>autenticación en dos pasos (2FA)</strong> y revisa periódicamente las <strong>sesiones activas</strong> para detectar y cerrar accesos desconocidos a tiempo.</li>',
+        '<li><strong>Compras en Marketplace:</strong> desconfía de precios irrealmente bajos y presión para pagar adelantos por SINPE sin garantías.</li>',
+        '<li><strong>Etiquetas en videos sospechosos ("¿Eres tú el de este video?"):</strong> no abras el enlace, reporta la publicación y avisa a tu contacto que su cuenta puede estar comprometida.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 14,
+      moduleId: 14,
+      title: 'Perfiles clonados y suplantación',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Señales de un perfil clonado</h4>',
+        '<p>Los perfiles falsos suelen ser <strong>cuentas recién creadas, con pocas publicaciones y solicitudes urgentes de dinero o enlaces sospechosos</strong>. Confirma siempre por llamada directa al número real de tu conocido.</p>',
+        '<h4>2. Falsas ofertas laborales y compras en línea</h4>',
+        '<ul>',
+        '<li><strong>Ofertas laborales que piden depósito previo:</strong> ningún empleo legítimo cobra adelantos; desconfía, no deposites dinero y analiza la oferta con <strong>OfferGuard</strong>.</li>',
+        '<li><strong>Marketplace:</strong> evita adelantos SINPE ante precios sospechosamente bajos.</li>',
+        '<li>No abras enlaces de etiquetas tipo "¿Eres tú el de este video?" y revisa tus sesiones activas periódicamente.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 15,
+      moduleId: 15,
+      title: 'Navegación segura en dispositivos',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Actualizaciones de seguridad</h4>',
+        '<p>Mantener actualizados tu teléfono y navegador es vital porque <strong>las actualizaciones corrigen fallos de seguridad que pueden explotar sitios maliciosos</strong>.</p>',
+        '<h4>2. Riesgo de archivos APK desconocidos</h4>',
+        '<ul>',
+        '<li>Nunca instales aplicaciones (<strong>archivos APK</strong>) enviadas por WhatsApp desde desconocidos: <strong>pueden instalar malware capaz de robar códigos bancarios y controlar tu equipo</strong>.</li>',
+        '<li>En Marketplace, desconfía de precios irrealmente bajos con presión para adelantos SINPE.</li>',
+        '<li>Evita enlaces en etiquetas sospechosas de video y revisa con frecuencia las sesiones activas de tus redes.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    // CURSO 6: Inteligencia artificial y amenazas digitales
+    {
+      id: 16,
+      moduleId: 16,
+      title: 'IA preventiva: beneficios y límites',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Rol de la inteligencia artificial en SafeLink AI</h4>',
+        '<p>La IA preventiva ayuda a <strong>detectar patrones de riesgo rápidamente para apoyar decisiones más seguras</strong> frente a enlaces, mensajes, comprobantes y llamadas.</p>',
+        '<h4>2. Limitaciones y uso responsable</h4>',
+        '<ul>',
+        '<li>La IA es un <strong>apoyo preventivo y NO sustituye la confirmación en canales bancarios oficiales</strong>.</li>',
+        '<li><strong>Nunca compartas contraseñas, códigos bancarios, pines ni documentos privados sensibles</strong> en herramientas de IA públicas no verificadas.</li>',
+        '<li><strong>Audios clonados (deepfakes):</strong> si un audio sospechoso pide dinero urgente, no transfieras y llama al número habitual de tu familiar para verificar.</li>',
+        '<li>Recuerda que <strong>MailGuard AI</strong> es el agente especializado en analizar correos electrónicos sospechosos y remitentes falsificados.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 17,
+      moduleId: 17,
+      title: 'Deepfakes y audios manipulados',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Defensa familiar contra clonación de voz</h4>',
+        '<p>Con herramientas de IA, los estafadores pueden imitar voces conocidas. Para proteger a tu familia, <strong>acuerden una palabra clave familiar y devuelvan siempre la llamada al número real</strong> antes de enviar dinero.</p>',
+        '<h4>2. Límites de las transcripciones</h4>',
+        '<ul>',
+        '<li>Una transcripción automática <strong>ayuda a detectar patrones de fraude, pero NO certifica la identidad real</strong> de quien habla.</li>',
+        '<li>Ante un audio extraño por WhatsApp pidiendo dinero urgente, no transfieras y llama directamente al número habitual del familiar.</li>',
+        '<li>No subas contraseñas, códigos bancarios ni documentos privados a herramientas públicas de IA, y utiliza <strong>MailGuard AI</strong> para revisar correos sospechosos.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 18,
+      moduleId: 18,
+      title: 'Ecosistema de agentes SafeLink AI',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Qué agente usar según la amenaza</h4>',
+        '<ul>',
+        '<li><strong>CallGuard AI:</strong> especializado en analizar llamadas sospechosas y guiones de estafa telefónica (llamada carcelaria, falso OIJ/Hacienda, llamada tripartita).</li>',
+        '<li><strong>VisionGuard OCR &amp; Vision:</strong> especializado en revisar capturas de comprobantes SINPE Móvil y detectar inconsistencias visuales.</li>',
+        '<li><strong>MailGuard AI:</strong> analiza correos electrónicos sospechosos y remitentes falsificados.</li>',
+        '<li><strong>LinkGuard AI y ScamGuard AI:</strong> evalúan enlaces peligrosos y mensajes de ingeniería social.</li>',
+        '</ul>',
+        '<h4>2. Reglas de oro con IA</h4>',
+        '<p>Ante audios sospechosos pidiendo dinero urgente, llama siempre al número habitual del familiar, y nunca ingreses contraseñas ni códigos bancarios en herramientas públicas de IA.</p>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    // CURSO 7: Respuesta ante incidentes digitales
+    {
+      id: 19,
+      moduleId: 19,
+      title: 'Señales de compromiso de cuenta',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Cómo detectar una cuenta comprometida</h4>',
+        '<p>Son señales claras de compromiso recibir <strong>alertas de inicio de sesión desde dispositivos desconocidos</strong> o notar mensajes y movimientos que tú no realizaste.</p>',
+        '<h4>2. Primeros pasos de reacción inmediata</h4>',
+        '<ul>',
+        '<li>Si ingresaste tu clave bancaria en una página falsa, <strong>contacta de inmediato a tu banco por su línea oficial y cambia tus claves desde otro equipo seguro</strong>.</li>',
+        '<li>Si expusiste datos de tu tarjeta, <strong>bloquéala de inmediato</strong> en tu app bancaria o línea oficial y monitorea tus movimientos.</li>',
+        '<li><strong>Conserva todas las evidencias:</strong> capturas de pantalla, números telefónicos, enlaces, comprobantes y fechas exactas para el banco y el OIJ.</li>',
+        '<li>Al recuperar un correo comprometido, <strong>revisa correos de recuperación alternos y reglas de reenvío ocultas</strong> que el atacante pudo haber dejado.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 20,
+      moduleId: 20,
+      title: 'Protocolo ante una estafa en Costa Rica',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Línea confidencial del OIJ en Costa Rica</h4>',
+        '<p>Ante un intento de estafa o delito informático en Costa Rica, puedes orientarte y reportar información en la línea confidencial del <strong>OIJ: 800-8000-645</strong> y presentar la denuncia formal correspondiente.</p>',
+        '<h4>2. Pasos del protocolo de respuesta</h4>',
+        '<ul>',
+        '<li><strong>Bloqueo inmediato:</strong> si diste datos de tu tarjeta en una página falsa, bloquéala de inmediato en tu banco oficial y revisa movimientos.</li>',
+        '<li><strong>Conservación de evidencias:</strong> guarda capturas de pantalla, números telefónicos, enlaces exactos, comprobantes y fechas; son clave para el reclamo bancario y la denuncia ante el OIJ.</li>',
+        '<li><strong>Revisión posterior de seguridad:</strong> al recuperar tu correo, verifica que el atacante no haya dejado correos alternos ni reenvíos ocultos.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    },
+    {
+      id: 21,
+      moduleId: 21,
+      title: 'Recuperación y cierre de sesiones',
+      contentType: 'TEXT',
+      contentHtml: [
+        '<h4>1. Cómo asegurar tu cuenta tras cambiar la contraseña</h4>',
+        '<p>Cambiar una contraseña comprometida no basta por sí solo: debes <strong>cerrar todas las sesiones abiertas en otros dispositivos y activar la verificación en dos pasos (2FA)</strong> para expulsar cualquier acceso activo.</p>',
+        '<h4>2. Prevención continua y hábitos seguros</h4>',
+        '<ul>',
+        '<li><strong>Bloquea tarjetas comprometidas de inmediato</strong> desde el canal oficial de tu banco.</li>',
+        '<li><strong>Guarda todas las evidencias</strong> (capturas, teléfonos, enlaces, comprobantes y fechas) para denuncias ante el OIJ.</li>',
+        '<li><strong>Revisa filtros y correos de recuperación</strong> para asegurarte de que no existan reenvíos ocultos.</li>',
+        '<li>Fomenta en familia el hábito de <strong>verificar siempre antes de hacer clic o transferir dinero</strong>.</li>',
+        '</ul>'
+      ].join(''),
+      durationMinutes: 10,
+      orderIndex: 1,
+      status: 'PUBLISHED',
+      isRequired: true
+    }
   ],
   assessments: [
     {

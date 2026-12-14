@@ -509,9 +509,30 @@ export default function UserAcademyLMS() {
                   )}
 
                   <div
-                    className="prose prose-sm max-w-none text-xs sm:text-sm text-text-main leading-relaxed"
+                    className="max-w-none text-xs sm:text-sm text-text-main leading-relaxed [&_h4]:text-sm [&_h4]:font-semibold [&_h4]:text-primary [&_h4]:mt-4 [&_h4]:mb-1.5 [&_p]:mb-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_ul]:mb-3 [&_strong]:font-semibold [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-bg-main [&_code]:text-primary [&_code]:text-[11px]"
                     dangerouslySetInnerHTML={{ __html: activeLesson.contentHtml }}
                   />
+
+                  {(() => {
+                    const modQuiz = (activeCourse.assessments || []).find(
+                      (a) => Number(a.moduleId) === Number(activeLesson.moduleId)
+                    );
+                    if (!modQuiz) return null;
+                    return (
+                      <div className="p-3.5 rounded-xl bg-primary/10 border border-primary/25 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-text-main">
+                          ¿Ya estudiaste este módulo? Pon a prueba lo aprendido en el quiz.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => { setActiveAssessment(modQuiz); setAnswers({}); setQuizResult(null); }}
+                          className="px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center gap-1.5"
+                        >
+                          <FileQuestion className="w-3.5 h-3.5" /> Ir al Quiz del módulo
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                   <div className="pt-4 border-t border-border-card flex flex-wrap items-center justify-between gap-2">
                     <button
