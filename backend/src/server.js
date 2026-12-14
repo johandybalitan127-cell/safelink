@@ -41,9 +41,21 @@ if (process.env.RAILWAY_PUBLIC_DOMAIN) {
 }
 
 app.use(helmet({ contentSecurityPolicy: false }));
+
+// Servir archivos estáticos del Frontend antes de CORS/rate-limit para evitar 500 en <script crossorigin>
+const frontendDistDir = path.join(__dirname, '../../frontend/dist');
+if (fs.existsSync(frontendDistDir)) {
+  app.use(express.static(frontendDistDir));
+}
+
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin) || origin.startsWith('chrome-extension://')) {
+    if (
+      !origin ||
+      allowedOrigins.includes(origin) ||
+      origin.startsWith('chrome-extension://') ||
+      /^https:\/\/[a-z0-9-]+\.up\.railway\.app$/i.test(origin)
+    ) {
       return callback(null, true);
     }
     return callback(new Error('Origen no permitido por política CORS.'));
@@ -107,10 +119,8 @@ app.use('/api/integrations', integrationsRoutes);
 app.use('/api/admin/academy', adminAcademyRoutes);
 app.use('/uploads/videos', express.static(path.join(__dirname, '../uploads/videos')));
 
-// Servir build de producción del Frontend React (Vite) en Railway / producción
-const frontendDistDir = path.join(__dirname, '../../frontend/dist');
+// SPA fallback del Frontend React (Vite) en Railway / producción
 if (fs.existsSync(frontendDistDir)) {
-  app.use(express.static(frontendDistDir));
   app.get('*', (req, res, next) => {
     if (
       req.path.startsWith('/api') ||
