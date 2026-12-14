@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import LandingBackground from './LandingBackground';
 import InteractiveDemo from './InteractiveDemo';
+import ErrorBoundary from '../ErrorBoundary';
 
 const HeroShield3D = lazy(() => import('./HeroShield3D'));
 const AINeuralCore3D = lazy(() => import('./AINeuralCore3D'));
@@ -416,9 +417,11 @@ export default function LandingPage({
               transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
               className="lg:col-span-6"
             >
-              <Suspense fallback={<HeroShieldFallback />}>
-                <HeroShield3D />
-              </Suspense>
+              <ErrorBoundary fallback={<HeroShieldFallback />}>
+                <Suspense fallback={<HeroShieldFallback />}>
+                  <HeroShield3D />
+                </Suspense>
+              </ErrorBoundary>
             </motion.div>
           </div>
         </section>
@@ -962,9 +965,11 @@ export default function LandingPage({
               </motion.div>
 
               <div className="lg:col-span-7">
-                <Suspense fallback={<AINeuralCoreFallback />}>
-                  <AINeuralCore3D />
-                </Suspense>
+                <ErrorBoundary fallback={<AINeuralCoreFallback />}>
+                  <Suspense fallback={<AINeuralCoreFallback />}>
+                    <AINeuralCore3D />
+                  </Suspense>
+                </ErrorBoundary>
               </div>
             </div>
 

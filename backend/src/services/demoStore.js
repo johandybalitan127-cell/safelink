@@ -313,7 +313,7 @@ const store = {
 
 function isDemoModeEnabled() {
   if (process.env.NODE_ENV === 'test') return true;
-  return process.env.NODE_ENV === 'development' && process.env.ALLOW_DEMO_MODE === 'true';
+  return process.env.ALLOW_DEMO_MODE === 'true';
 }
 
 function isDbUnavailableError(error) {
