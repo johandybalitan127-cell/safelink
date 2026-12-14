@@ -552,8 +552,9 @@ async function uploadVideo(req, res) {
 
 // --- EVALUACIONES ---
 async function createAssessment(req, res) {
-  const tx = await sequelize.transaction();
+  let tx = null;
   try {
+    tx = await sequelize.transaction();
     const {
       courseId,
       moduleId = null,
@@ -611,7 +612,7 @@ async function createAssessment(req, res) {
     });
     return res.status(201).json({ success: true, data: full });
   } catch (err) {
-    await tx.rollback().catch(() => {});
+    if (tx) await tx.rollback().catch(() => {});
     if (isDbUnavailableError(err)) {
       const assessment = {
         id: nextLmsId(lmsStore.assessments),

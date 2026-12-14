@@ -322,6 +322,9 @@ function isDbUnavailableError(error) {
   const msg = String(error.message || error.name || '').toLowerCase();
   return (
     msg.includes('econnrefused') ||
+    msg.includes('enotfound') ||
+    msg.includes('etimedout') ||
+    msg.includes('eai_again') ||
     msg.includes('access denied') ||
     msg.includes('unknown database') ||
     msg.includes('doesn\'t exist') ||
@@ -330,6 +333,9 @@ function isDbUnavailableError(error) {
     msg.includes('connection') ||
     error.name === 'SequelizeConnectionRefusedError' ||
     error.name === 'SequelizeConnectionError' ||
+    error.name === 'SequelizeConnectionTimedOutError' ||
+    error.name === 'SequelizeHostNotFoundError' ||
+    error.name === 'SequelizeAccessDeniedError' ||
     error.name === 'SequelizeDatabaseError'
   );
 }

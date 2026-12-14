@@ -240,6 +240,9 @@ export default function AdminAcademyManager() {
       setModForm({ title: '', description: '', durationMinutes: 15 });
       await openBuilder(selectedCourse.id);
       await loadAll();
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      notify(errData.message || `No se pudo guardar el módulo (HTTP ${res.status}).`);
     }
   };
 
@@ -279,10 +282,13 @@ export default function AdminAcademyManager() {
       body: JSON.stringify(lessonForm),
     });
     if (res.ok) {
-      notify('Lección guardada en MySQL.');
+      notify('Lección guardada correctamente.');
       setLessonForm({ moduleId: lessonForm.moduleId, title: '', contentType: 'TEXT', contentHtml: '', videoUrl: '', durationMinutes: 10 });
       await openBuilder(selectedCourse.id);
       await loadAll();
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      notify(errData.message || `No se pudo guardar la lección (HTTP ${res.status}).`);
     }
   };
 
@@ -312,9 +318,12 @@ export default function AdminAcademyManager() {
       }),
     });
     if (res.ok) {
-      notify('Evaluación creada en MySQL.');
+      notify('Evaluación guardada correctamente.');
       setAssessForm({ title: '', passingScore: 70, questionText: '', opt1: '', opt2: '', opt3: '', correctIdx: 0, explanation: '' });
       await openBuilder(selectedCourse.id);
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      notify(errData.message || `No se pudo guardar la evaluación (HTTP ${res.status}).`);
     }
   };
 
@@ -407,7 +416,7 @@ export default function AdminAcademyManager() {
       </div>
 
       {toast && (
-        <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 text-xs text-text-main">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-slate-900/95 text-white border border-primary/50 shadow-2xl text-xs font-medium backdrop-blur-md">
           {toast}
         </div>
       )}
