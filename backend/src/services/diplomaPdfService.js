@@ -134,7 +134,7 @@ async function generateDiplomaPdfBuffer(diploma, program = null) {
     const signaturePath = path.join(__dirname, '../../../frontend/public/firma-admin.png');
     if (fs.existsSync(signaturePath)) {
       try {
-        doc.image(signaturePath, W / 2 - 42, 412, { fit: [84, 54], align: 'center' });
+        doc.image(signaturePath, W / 2 - 70, 386, { fit: [140, 86], align: 'center' });
       } catch {
         // Fallback silencioso
       }

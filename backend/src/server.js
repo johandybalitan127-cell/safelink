@@ -127,7 +127,7 @@ if (fs.existsSync(frontendDistDir)) {
 app.use(errorHandler);
 
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, () => {
+  app.listen(PORT, '0.0.0.0', () => {
     logger.info(`SafeLink AI Backend ejecutándose en el puerto ${PORT}`);
     logger.info(`Identidad: Prevención de fraudes digitales para Costa Rica`);
   });

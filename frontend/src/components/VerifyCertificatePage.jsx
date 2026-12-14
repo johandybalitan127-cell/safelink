@@ -180,9 +180,9 @@ export default function VerifyCertificatePage({ code, onBackHome }) {
                     {/* Responsable académico con firma */}
                     <div className="space-y-1 flex flex-col items-center">
                       <img
-                        src="/firma-admin.png"
+                        src="/firma-admin.png?v=2"
                         alt="Firma Dirección Académica"
-                        className="h-12 w-auto object-contain -mb-2 select-none"
+                        className="h-20 sm:h-24 w-auto object-contain -mb-2 select-none"
                       />
                       <div className="h-[1px] w-40 mx-auto bg-[#94A3B8]" />
                       <p className="text-xs font-semibold text-[#0F172A]">Dirección Académica</p>
