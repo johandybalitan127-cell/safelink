@@ -13,7 +13,8 @@ const registerSchema = z.object({
   fullName: z.string().min(3, 'Nombre completo requerido (mínimo 3 caracteres)'),
   email: z.string().email('Correo electrónico inválido'),
   password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
-  phoneNumber: z.string().optional()
+  phoneNumber: z.string().optional(),
+  gender: z.enum(['M', 'F', 'O']).optional()
 });
 
 const loginSchema = z.object({
@@ -40,8 +41,9 @@ const resetPasswordSchema = z.object({
  */
 async function register(req, res) {
   try {
-    const { fullName, email, password, phoneNumber } = req.body;
+    const { fullName, email, password, phoneNumber, gender } = req.body;
     const normalizedEmail = email.trim().toLowerCase();
+    const normalizedGender = ['M', 'F', 'O'].includes(gender) ? gender : null;
 
     try {
       const existing = await User.findOne({ where: { email: normalizedEmail } });
@@ -117,6 +119,7 @@ async function register(req, res) {
           fullName: newUser.fullName,
           email: newUser.email,
           phoneNumber: newUser.phoneNumber,
+          gender: normalizedGender,
           role: 'ROLE_USER'
         }
       });
@@ -140,6 +143,7 @@ async function register(req, res) {
         email: normalizedEmail,
         passwordHash,
         phoneNumber: phoneNumber || null,
+        gender: normalizedGender,
         isActive: true,
         createdAt: new Date().toISOString()
       };
@@ -171,6 +175,7 @@ async function register(req, res) {
           fullName: newUser.fullName,
           email: newUser.email,
           phoneNumber: newUser.phoneNumber,
+          gender: normalizedGender,
           role: 'ROLE_USER'
         }
       });
@@ -278,6 +283,7 @@ async function login(req, res) {
           fullName: user.fullName,
           email: user.email,
           phoneNumber: user.phoneNumber,
+          gender: user.gender || null,
           role: user.role
         }
       });

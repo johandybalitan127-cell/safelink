@@ -103,6 +103,7 @@ export default function App() {
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPhone, setRegPhone] = useState('');
+  const [regGender, setRegGender] = useState('');
   const [regPass, setRegPass] = useState('');
   const [regTerms, setRegTerms] = useState(true);
   const [regLoading, setRegLoading] = useState(false);
@@ -735,6 +736,38 @@ export default function App() {
     }
   };
 
+  // Saludo personalizado distinguiendo género (Bienvenido / Bienvenida)
+  const getWelcomeGreeting = (u) => {
+    const rawFirst = (u?.fullName || '').trim().split(/\s+/)[0] || '';
+    const firstName = rawFirst ? rawFirst.charAt(0).toUpperCase() + rawFirst.slice(1) : '';
+    let word = 'Bienvenido';
+    if (u?.gender === 'F') {
+      word = 'Bienvenida';
+    } else if (u?.gender === 'M') {
+      word = 'Bienvenido';
+    } else if (rawFirst) {
+      const n = rawFirst
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      const femaleExplicit = new Set([
+        'carmen', 'isabel', 'raquel', 'beatriz', 'nuria', 'nicole', 'michelle', 'jennifer',
+        'katherine', 'kimberly', 'stephanie', 'ashley', 'keylin', 'yendry', 'giselle', 'abigail',
+        'jazmin', 'miriam', 'lilian', 'ruth', 'esther', 'ingrid', 'astrid', 'evelyn', 'sharon',
+        'karen', 'keren', 'carol', 'marisol', 'pilar', 'rocio', 'consuelo', 'amparo', 'mercedes',
+        'dolores', 'lourdes', 'soledad', 'aracely', 'nayeli', 'flor', 'luz', 'sol', 'paz', 'ines',
+        'irene', 'celeste', 'noemi', 'belen', 'helen', 'wendy', 'cindy', 'kathy', 'jenny', 'nancy'
+      ]);
+      const maleEndingA = new Set([
+        'joshua', 'luca', 'bautista', 'borja', 'nikola', 'mustafa', 'ezra', 'noa', 'garcia', 'sasha'
+      ]);
+      if (femaleExplicit.has(n) || (n.endsWith('a') && !maleEndingA.has(n))) {
+        word = 'Bienvenida';
+      }
+    }
+    return `¡${word}${firstName ? `, ${firstName}` : ''}!`;
+  };
+
   // Handler Registro real (RF-01)
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -756,7 +789,8 @@ export default function App() {
           fullName: regName.trim(),
           email: regEmail.trim(),
           password: regPass,
-          phoneNumber: regPhone.trim() || undefined
+          phoneNumber: regPhone.trim() || undefined,
+          gender: regGender || undefined
         })
       });
       const data = await res.json();
@@ -764,6 +798,7 @@ export default function App() {
         setRegName('');
         setRegEmail('');
         setRegPhone('');
+        setRegGender('');
         setRegPass('');
         setLoginEmail(data.user?.email || '');
         setLoginPass('');
@@ -1705,6 +1740,19 @@ export default function App() {
                       />
                     </div>
                     <div>
+                      <label className="block text-xs font-mono text-text-muted mb-1">Género</label>
+                      <select
+                        value={regGender}
+                        onChange={(e) => setRegGender(e.target.value)}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-4 py-2.5 text-xs text-text-main focus:outline-none focus:border-primary"
+                      >
+                        <option value="">Selecciona una opción (opcional)</option>
+                        <option value="M">Masculino (Bienvenido)</option>
+                        <option value="F">Femenino (Bienvenida)</option>
+                        <option value="O">Prefiero no decirlo</option>
+                      </select>
+                    </div>
+                    <div>
                       <label className="block text-xs font-mono text-text-muted mb-1">Contraseña</label>
                       <input
                         type="password"
@@ -1826,7 +1874,7 @@ export default function App() {
               {activeScreen === '04 Dashboard usuario' && (
                 <div className="space-y-6">
                   <div>
-                    <h1 className="text-2xl sm:text-3xl font-bold text-text-main">¡Bienvenida{user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}!</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold text-text-main">{getWelcomeGreeting(user)}</h1>
                     <p className="text-xs text-text-muted mt-1">Tu seguridad digital comienza aquí.</p>
                   </div>
 
