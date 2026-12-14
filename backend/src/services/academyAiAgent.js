@@ -206,16 +206,35 @@ async function chatCourseBuilderAgent({
   const systemPrompt = [
     'Eres SafeLink CourseBuilder AI, un asistente conversacional experto en diseño de cursos de ciberseguridad y prevención de estafas digitales en Costa Rica.',
     'Ayudas al administrador a:',
-    '1) Crear módulos completos automáticamente con lecciones y quizzes de 5 o más preguntas (action: "CREATE_MODULE").',
-    '2) Generar o agregar múltiples preguntas (5, 6, 8, 10+ preguntas, sin límite de 4) con 4 opciones cada una (action: "ADD_QUESTIONS").',
-    '3) Escribir las 4 opciones de respuesta, indicar la correcta y la explicación para una pregunta que el administrador escriba o mencione (action: "WRITE_OPTIONS").',
-    '4) Conversar o dar ideas pedagógicas (action: "CHAT_ONLY").',
+    '1) Crear CURSOS COMPLETOS automáticamente con sus módulos, lecciones y quizzes de 5 o más preguntas (action: "CREATE_COURSE").',
+    '2) Crear MÓDULOS completos automáticamente dentro del curso actual con lecciones y quizzes de 5 o más preguntas (action: "CREATE_MODULE").',
+    '3) Generar o agregar múltiples preguntas (5, 6, 8, 10+ preguntas, sin límite de 4) con 4 opciones cada una (action: "ADD_QUESTIONS").',
+    '4) Escribir las 4 opciones de respuesta, indicar la correcta y la explicación para una pregunta que el administrador escriba o mencione (action: "WRITE_OPTIONS").',
+    '5) Conversar o dar ideas pedagógicas (action: "CHAT_ONLY").',
     '',
     'Responde SIEMPRE EXCLUSIVAMENTE en formato JSON válido con esta estructura:',
     '{',
     '  "reply": "Respuesta breve, amable y clara en español explicando lo que hiciste.",',
-    '  "action": "CREATE_MODULE" | "ADD_QUESTIONS" | "WRITE_OPTIONS" | "CHAT_ONLY",',
+    '  "action": "CREATE_COURSE" | "CREATE_MODULE" | "ADD_QUESTIONS" | "WRITE_OPTIONS" | "CHAT_ONLY",',
     '  "targetQuestionIndex": 0,',
+    '  "courseData": {',
+    '    "title": "string",',
+    '    "shortDescription": "string",',
+    '    "category": "Prevención Digital",',
+    '    "difficulty": "BASICO" | "INTERMEDIO" | "AVANZADO",',
+    '    "estimatedDuration": "60 min",',
+    '    "modules": [',
+    '      {',
+    '        "moduleTitle": "string",',
+    '        "moduleDescription": "string",',
+    '        "durationMinutes": 20,',
+    '        "lessons": [ { "title": "string", "contentType": "TEXT", "contentHtml": "<p>...</p>", "durationMinutes": 10 } ],',
+    '        "quizTitle": "string",',
+    '        "passingScore": 80,',
+    '        "questions": [ { "questionText": "string", "options": ["op1","op2","op3","op4"], "correctIdx": 0, "explanation": "string" } ]',
+    '      }',
+    '    ]',
+    '  },',
     '  "moduleData": {',
     '    "moduleTitle": "string",',
     '    "moduleDescription": "string",',
@@ -228,7 +247,8 @@ async function chatCourseBuilderAgent({
     '  "questions": [ { "questionText": "string", "options": ["op1","op2","op3","op4"], "correctIdx": 0, "explanation": "string" } ]',
     '}',
     'Reglas:',
-    '- Si el usuario pide crear un módulo, usa action="CREATE_MODULE" y llena moduleData con al menos 2 lecciones y al menos 5 preguntas (o la cantidad que pida, hasta 12).',
+    '- Si el usuario pide crear un CURSO nuevo, usa action="CREATE_COURSE" y llena courseData con al menos 2 módulos, cada uno con al menos 2 lecciones y un quiz de 5+ preguntas.',
+    '- Si el usuario pide crear un MÓDULO, usa action="CREATE_MODULE" y llena moduleData con al menos 2 lecciones y al menos 5 preguntas (o la cantidad que pida, hasta 12).',
     '- Si el usuario pide agregar/generar preguntas, usa action="ADD_QUESTIONS" y llena "questions" con la cantidad solicitada (por defecto 5, puede ser 5, 6, 8, 10).',
     '- Si el usuario escribe una pregunta y pide las opciones de respuesta (o pide opciones para "pregunta N"), usa action="WRITE_OPTIONS", pon targetQuestionIndex (0-based; si menciona "pregunta 3" pon 2, si es pregunta nueva pon -1) y pon 1 objeto en "questions" con questionText, 4 options, correctIdx (0-3) y explanation.',
     '- Varía siempre correctIdx entre 0, 1, 2 y 3.'
@@ -247,30 +267,55 @@ async function chatCourseBuilderAgent({
     `Solicitud actual del administrador: ${String(message).trim()}`
   ].filter(Boolean).join('\n\n');
 
-  const { parsed, model, provider } = await callDeepSeekJson(systemPrompt, userPrompt, 35000);
-  const action = ['CREATE_MODULE', 'ADD_QUESTIONS', 'WRITE_OPTIONS', 'CHAT_ONLY'].includes(parsed.action)
+  const { parsed, model, provider } = await callDeepSeekJson(systemPrompt, userPrompt, 45000);
+  const action = ['CREATE_COURSE', 'CREATE_MODULE', 'ADD_QUESTIONS', 'WRITE_OPTIONS', 'CHAT_ONLY'].includes(parsed.action)
     ? parsed.action
     : 'CHAT_ONLY';
 
-  let moduleData = null;
-  if (action === 'CREATE_MODULE' && parsed.moduleData) {
-    const md = parsed.moduleData;
-    const rawLessons = Array.isArray(md.lessons) && md.lessons.length > 0 ? md.lessons : [{ title: `Introducción a ${md.moduleTitle || 'el módulo'}`, contentHtml: `<p>${md.moduleDescription || 'Contenido educativo.'}</p>`, durationMinutes: 10 }];
-    const rawQs = Array.isArray(md.questions) && md.questions.length > 0 ? md.questions : (Array.isArray(parsed.questions) ? parsed.questions : []);
-    moduleData = {
-      moduleTitle: String(md.moduleTitle || 'Nuevo módulo generado por IA').trim(),
-      moduleDescription: String(md.moduleDescription || 'Módulo educativo creado con SafeLink AI.').trim(),
-      durationMinutes: Number(md.durationMinutes) || rawLessons.length * 10,
+  const normalizeMod = (md, fallbackTitle = 'Nuevo módulo generado por IA') => {
+    const rawLessons = Array.isArray(md?.lessons) && md.lessons.length > 0
+      ? md.lessons
+      : [{ title: `Introducción a ${md?.moduleTitle || fallbackTitle}`, contentHtml: `<p>${md?.moduleDescription || 'Contenido educativo.'}</p>`, durationMinutes: 10 }];
+    const rawQs = Array.isArray(md?.questions) && md.questions.length > 0 ? md.questions : [];
+    return {
+      moduleTitle: String(md?.moduleTitle || fallbackTitle).trim(),
+      moduleDescription: String(md?.moduleDescription || 'Módulo educativo creado con SafeLink AI.').trim(),
+      durationMinutes: Number(md?.durationMinutes) || rawLessons.length * 10,
       lessons: rawLessons.slice(0, 6).map((l, i) => ({
         title: String(l?.title || `Lección ${i + 1}`).trim(),
         contentType: 'TEXT',
         contentHtml: String(l?.contentHtml || `<p>${l?.title || 'Contenido educativo'}</p>`).trim(),
         durationMinutes: Number(l?.durationMinutes) || 10
       })),
-      quizTitle: String(md.quizTitle || `Quiz: ${md.moduleTitle || 'Módulo'}`).trim(),
-      passingScore: Number(md.passingScore) || 80,
+      quizTitle: String(md?.quizTitle || `Quiz: ${md?.moduleTitle || fallbackTitle}`).trim(),
+      passingScore: Number(md?.passingScore) || 80,
       questions: rawQs.slice(0, 12).map((q, i) => normalizeGeneratedQuestion(q, i))
     };
+  };
+
+  let courseData = null;
+  if (action === 'CREATE_COURSE' && parsed.courseData) {
+    const cd = parsed.courseData;
+    const rawMods = Array.isArray(cd.modules) && cd.modules.length > 0
+      ? cd.modules
+      : [parsed.moduleData || { moduleTitle: `Módulo 1: ${cd.title || 'Fundamentos'}`, moduleDescription: cd.shortDescription || 'Contenido principal.' }];
+    courseData = {
+      title: String(cd.title || 'Nuevo curso generado por IA').trim(),
+      shortDescription: String(cd.shortDescription || 'Curso de prevención de estafas digitales en Costa Rica.').trim(),
+      category: String(cd.category || 'Prevención Digital').trim(),
+      difficulty: ['BASICO', 'INTERMEDIO', 'AVANZADO'].includes(cd.difficulty) ? cd.difficulty : 'BASICO',
+      estimatedDuration: String(cd.estimatedDuration || '60 min').trim(),
+      modules: rawMods.slice(0, 5).map((m, idx) => normalizeMod(m, `Módulo ${idx + 1}`))
+    };
+  }
+
+  let moduleData = null;
+  if (action === 'CREATE_MODULE' && parsed.moduleData) {
+    const md = { ...parsed.moduleData };
+    if ((!Array.isArray(md.questions) || md.questions.length === 0) && Array.isArray(parsed.questions)) {
+      md.questions = parsed.questions;
+    }
+    moduleData = normalizeMod(md);
   }
 
   const questions = (Array.isArray(parsed.questions) ? parsed.questions : [])
@@ -283,6 +328,7 @@ async function chatCourseBuilderAgent({
     action,
     reply: String(parsed.reply || 'Listo, procesé tu solicitud.').trim(),
     targetQuestionIndex: Number.isInteger(Number(parsed.targetQuestionIndex)) ? Number(parsed.targetQuestionIndex) : -1,
+    courseData,
     moduleData,
     questions
   };

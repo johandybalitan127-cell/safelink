@@ -122,7 +122,7 @@ export default function AdminAcademyManager() {
   const [aiChatMessages, setAiChatMessages] = useState([
     {
       role: 'assistant',
-      text: '¡Hola! Soy tu Agente IA de Academia Segura. Pídeme por chat:\n• "Créame un módulo sobre SINPE Móvil con 6 preguntas"\n• "Agrega 6 preguntas sobre phishing bancario"\n• "Escribe las opciones de respuesta para la pregunta: ¿Qué es el phishing?"',
+      text: '¡Hola! Soy tu Agente IA de Academia Segura. Pídeme por chat:\n• "Créame un curso completo sobre estafas con SINPE Móvil con 2 módulos y 6 preguntas"\n• "Créame un módulo sobre phishing por WhatsApp con 6 preguntas"\n• "Agrega 6 preguntas sobre seguridad bancaria al quiz"\n• "Escribe las 4 opciones para la pregunta: ¿Qué es el phishing?"',
       badge: 'Listo',
     },
   ]);
@@ -370,7 +370,7 @@ export default function AdminAcademyManager() {
   const handleSendAiChat = async (e, presetText = null) => {
     if (e) e.preventDefault();
     const text = (presetText !== null ? presetText : aiChatInput).trim();
-    if (!text || !selectedCourse || aiChatLoading) return;
+    if (!text || aiChatLoading) return;
 
     const nextHistory = [...aiChatMessages, { role: 'user', text }];
     setAiChatMessages(nextHistory);
@@ -378,10 +378,14 @@ export default function AdminAcademyManager() {
     setAiChatLoading(true);
 
     try {
-      const res = await fetch(`/api/admin/academy/courses/${selectedCourse.id}/ai-chat`, {
+      const endpoint = selectedCourse
+        ? `/api/admin/academy/courses/${selectedCourse.id}/ai-chat`
+        : '/api/admin/academy/ai-chat';
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({
+          courseId: selectedCourse?.id || null,
           message: text,
           history: nextHistory.slice(-8),
           currentQuestions: quizQuestions,
@@ -398,11 +402,17 @@ export default function AdminAcademyManager() {
       const payload = data.data || {};
       let badge = 'Respuesta IA';
 
-      if (payload.action === 'CREATE_MODULE' && payload.created?.module) {
+      if (payload.action === 'CREATE_COURSE' && payload.created?.course) {
+        badge = `✅ Curso creado (${payload.created.modules?.length || 0} módulos)`;
+        notify(`Curso "${payload.created.course.title}" creado automáticamente con IA.`);
+        await loadAll();
+        await openBuilder(payload.created.course.id);
+      } else if (payload.action === 'CREATE_MODULE' && payload.created?.module) {
         badge = `✅ Módulo creado (${payload.created.lessons?.length || 0} lecc. · ${payload.created.assessment?.questions?.length || 0} preg.)`;
         notify(`Módulo "${payload.created.module.title}" creado automáticamente desde el chat IA.`);
-        await openBuilder(selectedCourse.id);
         await loadAll();
+        const targetCid = selectedCourse?.id || payload.created.module.courseId;
+        if (targetCid) await openBuilder(targetCid);
       } else if (payload.action === 'ADD_QUESTIONS' && Array.isArray(payload.questions) && payload.questions.length > 0) {
         setQuizQuestions((prev) => {
           const nonEmpty = prev.filter((q) => q.questionText.trim());
@@ -774,6 +784,87 @@ export default function AdminAcademyManager() {
       {/* TAB 1: CURSOS */}
       {tab === 'courses' && (
         <div className="space-y-4">
+          {/* CHAT BOX DEL AGENTE IA VISIBLE DIRECTAMENTE EN CURSOS */}
+          <div className="rounded-2xl bg-gradient-to-br from-primary/15 via-bg-card to-bg-card border border-primary/45 overflow-hidden shadow-lg">
+            <div className="px-4 py-3 border-b border-primary/25 flex items-center justify-between gap-2 bg-primary/10">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-primary" />
+                <div>
+                  <h2 className="text-xs sm:text-sm font-semibold text-text-main">
+                    Chat Agente IA · Crear Cursos, Módulos y Quizzes Automáticamente
+                  </h2>
+                  <p className="text-[11px] text-text-muted">
+                    Escríbele al agente para crear cursos completos, módulos con 5+ preguntas o redactar opciones de respuesta.
+                  </p>
+                </div>
+              </div>
+              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-primary/20 text-primary shrink-0">
+                DeepSeek AI
+              </span>
+            </div>
+
+            <div className="p-3.5 space-y-2.5 max-h-56 overflow-y-auto bg-bg-main/40">
+              {aiChatMessages.map((m, idx) => (
+                <div key={idx} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                  <div
+                    className={`max-w-[92%] rounded-2xl px-3.5 py-2 text-xs whitespace-pre-line ${
+                      m.role === 'user'
+                        ? 'bg-primary text-white rounded-br-sm'
+                        : 'bg-bg-card border border-border-card text-text-main rounded-bl-sm'
+                    }`}
+                  >
+                    {m.text}
+                    {m.badge && m.role === 'assistant' && (
+                      <span className="mt-1.5 inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                        {m.badge}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {aiChatLoading && (
+                <div className="text-[11px] font-mono text-primary animate-pulse px-2">
+                  Agente IA creando contenido automáticamente...
+                </div>
+              )}
+            </div>
+
+            <div className="px-3.5 pt-2 flex flex-wrap gap-1.5">
+              {[
+                'Créame un curso completo sobre estafas con SINPE Móvil con 2 módulos y 5 preguntas',
+                'Créame un módulo sobre phishing en WhatsApp con 6 preguntas',
+                'Agrega 6 preguntas sobre seguridad bancaria al quiz',
+              ].map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  disabled={aiChatLoading}
+                  onClick={() => handleSendAiChat(null, chip)}
+                  className="text-[10px] px-2.5 py-1 rounded-full bg-bg-card border border-border-card text-text-muted hover:text-primary hover:border-primary/40 transition disabled:opacity-50"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleSendAiChat} className="p-3.5 flex items-center gap-2">
+              <input
+                type="text"
+                value={aiChatInput}
+                onChange={(e) => setAiChatInput(e.target.value)}
+                placeholder="Ej. Créame un curso sobre estafas en redes sociales con 2 módulos y 6 preguntas..."
+                className="flex-1 bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main focus:outline-none focus:border-primary"
+              />
+              <button
+                type="submit"
+                disabled={aiChatLoading || !aiChatInput.trim()}
+                className="px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Send className="w-3.5 h-3.5" /> Enviar
+              </button>
+            </form>
+          </div>
+
           {showNewCourse && (
             <form onSubmit={handleCreateCourse} className="p-5 rounded-2xl bg-bg-card border border-primary/35 space-y-4">
               <h2 className="text-sm font-semibold text-text-main">Crear nuevo curso en Academia Segura</h2>

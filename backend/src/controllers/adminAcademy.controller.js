@@ -1228,7 +1228,7 @@ async function aiGenerateQuestions(req, res) {
 
 async function aiChatBuilder(req, res) {
   try {
-    const courseId = Number(req.params.id);
+    let courseId = req.params.id ? Number(req.params.id) : (req.body?.courseId ? Number(req.body.courseId) : null);
     const { message = '', history = [], currentQuestions = [] } = req.body || {};
 
     if (!String(message || '').trim()) {
@@ -1240,23 +1240,27 @@ async function aiChatBuilder(req, res) {
     let useDemoFallback = false;
 
     try {
-      const course = await AcademyCourse.findByPk(courseId, {
-        include: [{ model: AcademyModule, as: 'modules' }]
-      });
-      if (!course) {
-        return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      if (courseId) {
+        const course = await AcademyCourse.findByPk(courseId, {
+          include: [{ model: AcademyModule, as: 'modules' }]
+        });
+        if (course) {
+          courseTitle = course.title;
+          modules = (course.modules || []).map((m) => ({ id: m.id, title: m.title }));
+        }
+      } else {
+        await AcademyCourse.count();
       }
-      courseTitle = course.title;
-      modules = (course.modules || []).map((m) => ({ id: m.id, title: m.title }));
     } catch (dbErr) {
       if (!isDbUnavailableError(dbErr)) throw dbErr;
       useDemoFallback = true;
-      const demoCourse = getCourseWithTree(courseId);
-      if (!demoCourse) {
-        return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      if (courseId) {
+        const demoCourse = getCourseWithTree(courseId);
+        if (demoCourse) {
+          courseTitle = demoCourse.title;
+          modules = (demoCourse.modules || []).map((m) => ({ id: m.id, title: m.title }));
+        }
       }
-      courseTitle = demoCourse.title;
-      modules = (demoCourse.modules || []).map((m) => ({ id: m.id, title: m.title }));
     }
 
     const ai = await chatCourseBuilderAgent({
@@ -1267,14 +1271,12 @@ async function aiChatBuilder(req, res) {
       history
     });
 
-    let created = null;
-    if (ai.action === 'CREATE_MODULE' && ai.moduleData) {
-      const md = ai.moduleData;
+    const persistModuleTree = async (targetCourseId, md) => {
       if (useDemoFallback) {
-        const modOrder = lmsStore.modules.filter((m) => m.courseId === courseId).length + 1;
+        const modOrder = lmsStore.modules.filter((m) => m.courseId === targetCourseId).length + 1;
         const createdMod = {
           id: nextLmsId(lmsStore.modules),
-          courseId,
+          courseId: targetCourseId,
           title: md.moduleTitle,
           description: md.moduleDescription,
           durationMinutes: md.durationMinutes,
@@ -1303,7 +1305,7 @@ async function aiChatBuilder(req, res) {
         if (md.questions.length > 0) {
           createdAssessment = {
             id: nextLmsId(lmsStore.assessments),
-            courseId,
+            courseId: targetCourseId,
             moduleId: createdMod.id,
             isFinalExam: false,
             title: md.quizTitle,
@@ -1312,7 +1314,7 @@ async function aiChatBuilder(req, res) {
             timeLimitMinutes: 20,
             status: 'PUBLISHED',
             questions: md.questions.map((q, qi) => {
-              const qId = Date.now() + qi * 10;
+              const qId = Date.now() + Math.floor(Math.random() * 1000) + qi * 10;
               return {
                 id: qId,
                 questionText: q.questionText,
@@ -1330,68 +1332,122 @@ async function aiChatBuilder(req, res) {
           };
           lmsStore.assessments.push(createdAssessment);
         }
-        created = { module: createdMod, lessons: createdLessons, assessment: createdAssessment };
-      } else {
-        const existingMods = await AcademyModule.count({ where: { courseId } });
-        const createdMod = await AcademyModule.create({
-          courseId,
-          title: md.moduleTitle,
-          slug: `${slugify(md.moduleTitle)}-${Date.now().toString(36)}`,
-          description: md.moduleDescription,
-          durationMinutes: md.durationMinutes,
-          orderIndex: existingMods + 1,
+        return { module: createdMod, lessons: createdLessons, assessment: createdAssessment };
+      }
+
+      const existingMods = await AcademyModule.count({ where: { courseId: targetCourseId } });
+      const createdMod = await AcademyModule.create({
+        courseId: targetCourseId,
+        title: md.moduleTitle,
+        slug: `${slugify(md.moduleTitle)}-${Date.now().toString(36)}`,
+        description: md.moduleDescription,
+        durationMinutes: md.durationMinutes,
+        orderIndex: existingMods + 1,
+        status: 'PUBLISHED',
+        isPublished: true
+      });
+      const createdLessons = [];
+      for (let i = 0; i < md.lessons.length; i++) {
+        const l = md.lessons[i];
+        const les = await AcademyLesson.create({
+          moduleId: createdMod.id,
+          title: l.title,
+          contentType: 'TEXT',
+          contentHtml: sanitizeLessonHtml(l.contentHtml),
+          interactiveQuiz: [],
+          durationMinutes: l.durationMinutes || 10,
           status: 'PUBLISHED',
-          isPublished: true
+          isRequired: true,
+          orderIndex: i + 1
         });
-        const createdLessons = [];
-        for (let i = 0; i < md.lessons.length; i++) {
-          const l = md.lessons[i];
-          const les = await AcademyLesson.create({
-            moduleId: createdMod.id,
-            title: l.title,
-            contentType: 'TEXT',
-            contentHtml: sanitizeLessonHtml(l.contentHtml),
-            interactiveQuiz: [],
-            durationMinutes: l.durationMinutes || 10,
-            status: 'PUBLISHED',
-            isRequired: true,
-            orderIndex: i + 1
+        createdLessons.push(les);
+      }
+      let createdAssessment = null;
+      if (md.questions.length > 0) {
+        createdAssessment = await AcademyAssessment.create({
+          courseId: targetCourseId,
+          moduleId: createdMod.id,
+          title: md.quizTitle,
+          passingScore: md.passingScore || 80,
+          maxAttempts: 3,
+          timeLimitMinutes: 20,
+          status: 'PUBLISHED'
+        });
+        const ptsPerQ = Math.round(100 / md.questions.length);
+        for (let qi = 0; qi < md.questions.length; qi++) {
+          const q = md.questions[qi];
+          const createdQ = await AcademyQuestion.create({
+            assessmentId: createdAssessment.id,
+            questionText: q.questionText,
+            questionType: 'SINGLE_CHOICE',
+            points: ptsPerQ,
+            explanation: q.explanation,
+            orderIndex: qi + 1
           });
-          createdLessons.push(les);
-        }
-        let createdAssessment = null;
-        if (md.questions.length > 0) {
-          createdAssessment = await AcademyAssessment.create({
-            courseId,
-            moduleId: createdMod.id,
-            title: md.quizTitle,
-            passingScore: md.passingScore || 80,
-            maxAttempts: 3,
-            timeLimitMinutes: 20,
-            status: 'PUBLISHED'
-          });
-          const ptsPerQ = Math.round(100 / md.questions.length);
-          for (let qi = 0; qi < md.questions.length; qi++) {
-            const q = md.questions[qi];
-            const createdQ = await AcademyQuestion.create({
-              assessmentId: createdAssessment.id,
-              questionText: q.questionText,
-              questionType: 'SINGLE_CHOICE',
-              points: ptsPerQ,
-              explanation: q.explanation,
-              orderIndex: qi + 1
+          for (let oi = 0; oi < q.options.length; oi++) {
+            await AcademyQuestionOption.create({
+              questionId: createdQ.id,
+              optionText: q.options[oi],
+              isCorrect: oi === q.correctIdx,
+              orderIndex: oi + 1
             });
-            for (let oi = 0; oi < q.options.length; oi++) {
-              await AcademyQuestionOption.create({
-                questionId: createdQ.id,
-                optionText: q.options[oi],
-                isCorrect: oi === q.correctIdx,
-                orderIndex: oi + 1
-              });
-            }
           }
         }
-        created = { module: createdMod, lessons: createdLessons, assessment: createdAssessment };
+      }
+      return { module: createdMod, lessons: createdLessons, assessment: createdAssessment };
+    };
+
+    let created = null;
+    if (ai.action === 'CREATE_COURSE' && ai.courseData) {
+      const cd = ai.courseData;
+      let newCourse;
+      if (useDemoFallback) {
+        newCourse = {
+          id: nextLmsId(lmsStore.courses),
+          title: cd.title,
+          slug: `${slugify(cd.title)}-${Date.now().toString(36)}`,
+          shortDescription: cd.shortDescription,
+          category: cd.category,
+          difficulty: cd.difficulty,
+          estimatedDuration: cd.estimatedDuration,
+          instructor: 'Equipo SafeLink AI Costa Rica',
+          status: 'PUBLISHED',
+          orderIndex: lmsStore.courses.length + 1,
+          certificateEnabled: true,
+          minPassingScore: 80
+        };
+        lmsStore.courses.push(newCourse);
+      } else {
+        newCourse = await AcademyCourse.create({
+          title: cd.title,
+          slug: `${slugify(cd.title)}-${Date.now().toString(36)}`,
+          shortDescription: cd.shortDescription,
+          category: cd.category,
+          difficulty: cd.difficulty,
+          estimatedDuration: cd.estimatedDuration,
+          instructor: 'Equipo SafeLink AI Costa Rica',
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
+          orderIndex: (await AcademyCourse.count()) + 1,
+          certificateEnabled: true,
+          certificateTitle: `Certificado de Finalización: ${cd.title}`,
+          minPassingScore: 80,
+          createdBy: req.user.id
+        });
+      }
+      const createdMods = [];
+      for (const md of cd.modules) {
+        createdMods.push(await persistModuleTree(newCourse.id, md));
+      }
+      created = { course: newCourse, modules: createdMods };
+    } else if (ai.action === 'CREATE_MODULE' && ai.moduleData) {
+      if (!courseId) {
+        courseId = useDemoFallback
+          ? (lmsStore.courses[lmsStore.courses.length - 1]?.id || 1)
+          : ((await AcademyCourse.findOne({ order: [['id', 'DESC']] }))?.id || null);
+      }
+      if (courseId) {
+        created = await persistModuleTree(courseId, ai.moduleData);
       }
     }
 
