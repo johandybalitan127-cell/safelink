@@ -744,21 +744,25 @@ async function getStatistics(req, res) {
     });
   } catch (err) {
     if (isDbUnavailableError(err)) {
+      const analysesList = Array.isArray(store.analyses) ? store.analyses : [];
+      const progressList = Array.isArray(store.userProgress) ? store.userProgress : [];
+      const alertsList = Array.isArray(store.communityAlerts) ? store.communityAlerts : [];
+      const agentsList = Array.isArray(store.systemAgents) ? store.systemAgents : [];
       return res.json({
         success: true,
         data: {
-          totalUsers: store.users.length,
-          activeUsers: store.users.filter((u) => u.isActive).length,
-          totalAnalyses: store.analysisRequests.length,
-          threatsDetected: store.analysisResults.filter((r) => r.verdict !== 'SEGURO').length,
+          totalUsers: (store.users || []).length,
+          activeUsers: (store.users || []).filter((u) => u.isActive).length,
+          totalAnalyses: analysesList.length,
+          threatsDetected: analysesList.filter((r) => r.verdict !== 'SEGURO').length,
           publishedCourses: lmsStore.courses.filter((c) => c.status === 'PUBLISHED').length,
           draftCourses: lmsStore.courses.filter((c) => c.status === 'DRAFT').length,
           archivedCourses: lmsStore.courses.filter((c) => c.status === 'ARCHIVED').length,
           totalEnrollments: lmsStore.enrollments.length,
-          completedLessons: store.userProgress.filter((p) => p.completed).length,
+          completedLessons: progressList.filter((p) => p.completed).length,
           issuedCertificates: lmsStore.diplomas.filter((d) => !d.revoked).length + lmsStore.certificates.filter((c) => !c.revoked).length,
-          activeAlerts: store.communityAlerts.length,
-          activeAgents: store.systemAgents.length
+          activeAlerts: alertsList.length,
+          activeAgents: agentsList.length
         }
       });
     }
