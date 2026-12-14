@@ -390,37 +390,77 @@ const lmsStore = {
           { t: '¿Qué hábito mantiene protegida a tu familia a largo plazo?', e: 'Conversar sobre modalidades de estafa y verificar siempre antes de hacer clic o transferir dinero.', opts: ['Verificar siempre antes de hacer clic o transferir y compartir prevención en familia', 'Confiar en todos los mensajes reenviados', 'Nunca revisar los estados de cuenta'] }
         ]
       }
-    ].map((item) => ({
-      id: 100 + item.m,
-      courseId: item.c,
-      moduleId: item.m,
-      isFinalExam: false,
-      title: item.title,
-      passingScore: 80,
-      maxAttempts: 3,
-      timeLimitMinutes: 15,
-      status: 'PUBLISHED',
-      questions: item.qs.map((q, qi) => {
-        const qId = item.m * 100 + (qi + 1);
-        return {
-          id: qId,
-          questionText: q.t,
-          questionType: 'SINGLE_CHOICE',
-          points: 50,
-          explanation: q.e,
-          options: (() => {
-            const raw = q.opts.map((text, oi) => ({
-              id: qId * 10 + (oi + 1),
-              optionText: text,
-              isCorrect: oi === 0
-            }));
-            const shift = (item.m + qi) % raw.length;
-            const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
-            return rotated.map((opt, idx) => ({ ...opt, orderIndex: idx + 1 }));
-          })()
-        };
-      })
-    }))
+    ].map((item) => {
+      const extraByCourse = {
+        1: [
+          { t: '¿Por qué es riesgoso conectarse a redes Wi-Fi públicas abiertas para entrar a la banca en línea?', e: 'Las redes públicas sin cifrado pueden ser interceptadas por atacantes; usa datos móviles o una red segura para trámites bancarios.', opts: ['Porque terceros pueden interceptar el tráfico o redirigirte a portales falsos', 'Porque el banco cobra una comisión adicional por Wi-Fi', 'Porque la batería se descarga más rápido'] },
+          { t: '¿Qué debes revisar si recibes un correo inesperado diciendo que ganaste un premio sin haber participado?', e: 'Los premios inesperados que piden datos o pagos previos son un gancho clásico de fraude.', opts: ['Desconfiar, no abrir enlaces y eliminar o analizar el mensaje en SafeLink', 'Enviar tu número de cuenta y cédula para reclamarlo', 'Reenviar el correo a cinco contactos'] },
+          { t: '¿Cuál es una buena práctica para crear una contraseña realmente segura?', e: 'Combina al menos 12 caracteres con mayúsculas, minúsculas, números y símbolos, y evita repetirla entre sitios.', opts: ['Usar una frase larga y única con letras, números y símbolos diferente en cada servicio', 'Usar "12345678" o tu número de cédula', 'Usar el nombre de tu mascota en todas tus cuentas'] }
+        ],
+        2: [
+          { t: '¿Qué elemento de una URL debes mirar con más atención antes de iniciar sesión?', e: 'El dominio principal justo antes de la primera barra "/" indica realmente quién opera el sitio.', opts: ['El dominio principal exacto antes de la primera barra "/"', 'El color del botón de inicio de sesión', 'Que el mensaje diga "Oficial" en el texto'] },
+          { t: '¿Que una página tenga el candado HTTPS garantiza automáticamente que no es una estafa?', e: 'El candado HTTPS solo cifra la conexión, pero muchos sitios de phishing también usan certificados gratuitos.', opts: ['No, sitios fraudulentos también pueden tener candado HTTPS', 'Sí, el candado certifica que pertenece al banco', 'Sí, bloquea cualquier robo de contraseñas'] },
+          { t: 'Recibes un enlace por WhatsApp con el dominio "bcr-premios-cr.info". ¿Cuál es la acción más segura?', e: 'Nunca ingreses a dominios no oficiales; verifica siempre entrando manualmente al sitio oficial del banco.', opts: ['No hacer clic, analizarlo en LinkGuard y verificar solo en el sitio oficial del banco', 'Abrir el enlace en modo incógnito y poner tu clave', 'Compartirlo en un grupo familiar para preguntar'] }
+        ],
+        3: [
+          { t: '¿Qué debes hacer si te llega un supuesto SMS bancario diciendo que tu SINPE Móvil fue bloqueado y trae un enlace?', e: 'Los bancos en Costa Rica no desbloquean SINPE Móvil mediante enlaces enviados por SMS.', opts: ['Ignorar el enlace y consultar directamente en la app o línea oficial del banco', 'Ingresar al enlace y escribir tu usuario, clave y token', 'Responder el SMS con tu número de tarjeta'] },
+          { t: '¿Por qué es peligroso aceptar devoluciones de "SINPE equivocados" sin verificar primero?', e: 'Muchos estafadores envían comprobantes falsos para que les transfieras dinero real de tu cuenta.', opts: ['Porque el comprobante puede ser falso y perderías tu propio dinero al "devolver"', 'Porque el banco multa por recibir SINPE', 'Porque el dinero tarda 30 días en aparecer'] },
+          { t: '¿Qué herramienta de SafeLink AI te ayuda a inspeccionar capturas sospechosas de comprobantes SINPE Móvil?', e: 'VisionGuard OCR & Vision revisa inconsistencias visuales y de texto, recordando siempre confirmar en tu app bancaria.', opts: ['VisionGuard OCR & Vision (siempre confirmando luego en tu app bancaria)', 'Solo el modo oscuro del navegador', 'Ninguna, las capturas nunca se revisan'] }
+        ],
+        4: [
+          { t: 'En una llamada telefónica, alguien dice ser del "contador municipal" y pide hacer una llamada tripartita con tu banco. ¿Qué es?', e: 'La llamada tripartita con falso contador municipal o funcionario público es una modalidad conocida de estafa carcelaria en Costa Rica.', opts: ['Una modalidad clásica de estafa por ingeniería social; debes colgar de inmediato', 'Un trámite obligatorio de Hacienda', 'Una actualización oficial de Firma Digital'] },
+          { t: '¿Por qué los estafadores piden no colgar la llamada mientras haces gestiones en tu computadora?', e: 'Buscan mantener presión psicológica e impedir que consultes con un familiar o llames al banco real.', opts: ['Para mantenerte bajo presión e impedir que verifiques con alguien de confianza', 'Porque la llamada se cobra por minuto', 'Para proteger tu conexión de internet'] },
+          { t: '¿Qué señal emocional suele estar presente en los mensajes de ingeniería social?', e: 'Miedo (embargo, bloqueo), urgencia extrema o promesas demasiado buenas para ser verdad.', opts: ['Miedo, urgencia extrema o promesas irreales de dinero fácil', 'Explicaciones claras sin pedir datos personales', 'Información pública verificable en sitios .go.cr'] }
+        ],
+        5: [
+          { t: 'Al comprar en Marketplace o redes sociales, ¿qué señal indica posible estafa?', e: 'Precios muy por debajo del mercado, prisa por transferir adelantos y rechazo a métodos seguros son alertas claras.', opts: ['Precio irrealmente bajo y presión para pagar un adelanto por SINPE sin garantías', 'Comercio verificado con historial real y entrega segura', 'Facturación electrónica verificable'] },
+          { t: '¿Qué debes hacer si te etiquetan en un video sospechoso diciendo "¿Eres tú el de este video?" con un enlace?', e: 'Es una táctica común para robar cuentas de Facebook/Instagram mediante páginas falsas de inicio de sesión.', opts: ['No abrir el enlace, reportar la publicación y avisar a tu contacto que su cuenta puede estar comprometida', 'Ingresar tu correo y contraseña para ver el video', 'Etiquetar a más amigos'] },
+          { t: '¿Por qué conviene revisar periódicamente las sesiones activas en tus redes sociales?', e: 'Te permite detectar y cerrar accesos no autorizados desde otros dispositivos o ubicaciones.', opts: ['Para detectar y cerrar accesos desconocidos a tiempo', 'Para aumentar el número de seguidores', 'Para borrar tus fotos antiguas'] }
+        ],
+        6: [
+          { t: 'Un audio por WhatsApp suena parecido a un familiar pidiendo dinero urgente, pero con pausas extrañas. ¿Qué haces?', e: 'Los audios manipulados o clonados con IA se verifican devolviendo la llamada al número real o usando una palabra clave familiar.', opts: ['Colgar o no transferir y llamar al número habitual del familiar para verificar', 'Transferir de inmediato por si acaso', 'Reenviar el audio a desconocidos'] },
+          { t: '¿Qué debes evitar subir o compartir en herramientas de IA públicas no verificadas?', e: 'Nunca ingreses contraseñas, números completos de tarjeta, códigos OTP ni documentos confidenciales.', opts: ['Contraseñas, códigos bancarios, pines o documentos privados sensibles', 'Preguntas generales de prevención de estafas', 'Consejos públicos de seguridad'] },
+          { t: '¿Cuál agente de SafeLink AI analiza correos electrónicos sospechosos y remitentes falsificados?', e: 'MailGuard AI inspecciona remitentes, urgencia artificial y posibles intentos de phishing por correo.', opts: ['MailGuard AI', 'CallGuard AI', 'VisionGuard únicamente'] }
+        ],
+        7: [
+          { t: 'Si compartiste accidentalmente datos de tu tarjeta en una página falsa, ¿qué acción debes tomar primero?', e: 'Bloquear la tarjeta inmediatamente desde tu app bancaria o línea oficial del banco evita cargos adicionales.', opts: ['Bloquear la tarjeta de inmediato en el banco oficial y monitorear movimientos', 'Esperar al cierre del mes para revisar el estado de cuenta', 'Borrar el historial del navegador y no avisar al banco'] },
+          { t: '¿Qué evidencias debes recopilar antes de denunciar una estafa digital ante el OIJ?', e: 'Capturas de chats, comprobantes, enlaces exactos, números telefónicos y fechas facilitan la investigación.', opts: ['Capturas de pantalla, números telefónicos, enlaces, comprobantes y fechas exactas', 'Ninguna, es mejor eliminar todos los chats antes de denunciar', 'Solo el nombre de usuario de Wi-Fi'] },
+          { t: 'Después de recuperar una cuenta comprometida, ¿por qué debes revisar correos de recuperación y filtros?', e: 'Los atacantes a veces agregan correos alternos o reglas de reenvío para volver a entrar después.', opts: ['Para verificar que el atacante no dejara correos alternos ni reenvíos ocultos', 'Para cambiar el color del tema del correo', 'No hace falta revisar nada más'] }
+        ]
+      };
+      const allQs = [...item.qs, ...(extraByCourse[item.c] || [])];
+      return {
+        id: 100 + item.m,
+        courseId: item.c,
+        moduleId: item.m,
+        isFinalExam: false,
+        title: item.title,
+        passingScore: 80,
+        maxAttempts: 3,
+        timeLimitMinutes: 20,
+        status: 'PUBLISHED',
+        questions: allQs.map((q, qi) => {
+          const qId = item.m * 100 + (qi + 1);
+          return {
+            id: qId,
+            questionText: q.t,
+            questionType: 'SINGLE_CHOICE',
+            points: 20,
+            explanation: q.e,
+            options: (() => {
+              const raw = q.opts.map((text, oi) => ({
+                id: qId * 10 + (oi + 1),
+                optionText: text,
+                isCorrect: oi === 0
+              }));
+              const shift = (item.m + qi) % raw.length;
+              const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
+              return rotated.map((opt, idx) => ({ ...opt, orderIndex: idx + 1 }));
+            })()
+          };
+        })
+      };
+    })
   ],
   enrollments: [
     { id: 1, userId: 3, courseId: 1, status: 'COMPLETED', progressPercent: 100, enrolledAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() },

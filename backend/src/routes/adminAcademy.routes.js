@@ -65,8 +65,10 @@ router.delete('/lessons/:id', ctrl.deleteLesson);
 // Videos MP4 (almacenamiento en disco, nunca BLOB en MySQL)
 router.post('/videos/upload', videoUpload.single('video'), ctrl.uploadVideo);
 
-// Evaluaciones
+// Evaluaciones y revisión/calificación manual de quizzes por el administrador
 router.post('/assessments', ctrl.createAssessment);
+router.get('/attempts', ctrl.listQuizAttempts);
+router.patch('/attempts/:id/grade', ctrl.gradeQuizAttempt);
 
 // Estudiantes, estadísticas y certificados
 router.get('/students', ctrl.listStudents);

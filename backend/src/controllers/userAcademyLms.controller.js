@@ -403,29 +403,40 @@ async function submitAssessment(req, res) {
       });
     }
 
-    const percentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
-    const passed = percentage >= assessment.passingScore;
+    const autoPercentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
 
     const attempt = await AcademyAttempt.create({
       userId: req.user.id,
       assessmentId,
-      score,
+      score: 0,
       maxScore,
-      percentage,
-      passed,
-      answersJson: answers,
+      percentage: 0,
+      passed: false,
+      answersJson: {
+        answers,
+        reviewStatus: 'PENDING_REVIEW',
+        autoScore: score,
+        autoPercentage,
+        reviewerNotes: '',
+        reviewedBy: null,
+        reviewedAt: null
+      },
       attemptNumber: previousAttempts + 1,
       submittedAt: new Date()
     });
 
-    const courseSync = await recalculateCourseProgressAndCert(req.user.id, assessment.courseId);
-
     return res.status(201).json({
       success: true,
+      message: 'Quiz enviado correctamente. Queda pendiente de revisión y calificación por el administrador.',
       data: {
-        attempt,
-        feedback,
-        courseSync
+        attempt: {
+          ...attempt.toJSON(),
+          reviewStatus: 'PENDING_REVIEW',
+          autoPercentage,
+          reviewerNotes: ''
+        },
+        feedback: [],
+        courseSync: null
       }
     });
   } catch (err) {
@@ -447,7 +458,7 @@ async function submitAssessment(req, res) {
       let maxScore = 0;
       const feedback = [];
       for (const q of (assessment.questions || [])) {
-        const pts = Number(q.points) || 50;
+        const pts = Number(q.points) || 20;
         maxScore += pts;
         const correctIds = (q.options || []).filter((o) => o.isCorrect).map((o) => Number(o.id)).sort();
         const rawAns = answers[q.id] ?? answers[String(q.id)];
@@ -461,16 +472,21 @@ async function submitAssessment(req, res) {
         if (isRight) score += pts;
         feedback.push({ questionId: q.id, correct: isRight, explanation: q.explanation || '' });
       }
-      const percentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
-      const passed = percentage >= (assessment.passingScore || 80);
+      const autoPercentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
       const attempt = {
         id: nextLmsId(lmsStore.attempts),
         userId: req.user.id,
         assessmentId,
-        score,
+        score: 0,
         maxScore,
-        percentage,
-        passed,
+        percentage: 0,
+        passed: false,
+        autoScore: score,
+        autoPercentage,
+        reviewStatus: 'PENDING_REVIEW',
+        reviewerNotes: '',
+        reviewedBy: null,
+        reviewedAt: null,
         answersJson: answers,
         attemptNumber: prevAttempts.length + 1,
         submittedAt: new Date().toISOString()
@@ -478,7 +494,8 @@ async function submitAssessment(req, res) {
       lmsStore.attempts.unshift(attempt);
       return res.status(201).json({
         success: true,
-        data: { attempt, feedback, courseSync: null }
+        message: 'Quiz enviado correctamente. Queda pendiente de revisión y calificación por el administrador.',
+        data: { attempt, feedback: [], courseSync: null }
       });
     }
     return res.status(500).json({ success: false, message: 'Error calificando evaluación.', error: err.message });
@@ -489,10 +506,20 @@ async function getMyResults(req, res) {
   try {
     const attempts = await AcademyAttempt.findAll({
       where: { userId: req.user.id },
-      include: [{ model: AcademyAssessment, as: 'assessment', attributes: ['id', 'title', 'passingScore', 'courseId'] }],
+      include: [{ model: AcademyAssessment, as: 'assessment', attributes: ['id', 'title', 'passingScore', 'courseId', 'moduleId'] }],
       order: [['submittedAt', 'DESC']]
     });
-    return res.json({ success: true, data: attempts });
+    const normalized = attempts.map((a) => {
+      const json = a.toJSON();
+      const meta = json.answersJson && typeof json.answersJson === 'object' ? json.answersJson : {};
+      return {
+        ...json,
+        reviewStatus: meta.reviewStatus || 'GRADED',
+        reviewerNotes: meta.reviewerNotes || '',
+        reviewedAt: meta.reviewedAt || null
+      };
+    });
+    return res.json({ success: true, data: normalized });
   } catch (err) {
     if (isDbUnavailableError(err)) {
       const data = lmsStore.attempts
@@ -501,6 +528,8 @@ async function getMyResults(req, res) {
           const ass = lmsStore.assessments.find((x) => x.id === a.assessmentId);
           return {
             ...a,
+            reviewStatus: a.reviewStatus || 'PENDING_REVIEW',
+            reviewerNotes: a.reviewerNotes || '',
             assessment: ass ? { id: ass.id, title: ass.title, passingScore: ass.passingScore, courseId: ass.courseId, moduleId: ass.moduleId || null } : null
           };
         });

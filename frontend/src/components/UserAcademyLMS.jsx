@@ -26,6 +26,7 @@ export default function UserAcademyLMS() {
   const [courses, setCourses] = useState([]);
   const [myCourses, setMyCourses] = useState([]);
   const [myCerts, setMyCerts] = useState([]);
+  const [myResults, setMyResults] = useState([]);
   const [completedLessonIds, setCompletedLessonIds] = useState(new Set());
   const [search, setSearch] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState('');
@@ -47,22 +48,25 @@ export default function UserAcademyLMS() {
       if (search.trim()) qs.set('search', search.trim());
       if (difficultyFilter) qs.set('difficulty', difficultyFilter);
 
-      const [cRes, myRes, progRes, certRes] = await Promise.all([
+      const [cRes, myRes, progRes, certRes, resRes] = await Promise.all([
         fetch(`/api/academy/courses?${qs.toString()}`, { headers: authHeaders() }),
         fetch('/api/academy/my-courses', { headers: authHeaders() }),
         fetch('/api/academy/my-progress', { headers: authHeaders() }),
         fetch('/api/academy/my-certificates', { headers: authHeaders() }),
+        fetch('/api/academy/my-results', { headers: authHeaders() }),
       ]);
-      const [cData, myData, progData, certData] = await Promise.all([
+      const [cData, myData, progData, certData, resData] = await Promise.all([
         cRes.json(),
         myRes.json(),
         progRes.json(),
         certRes.json(),
+        resRes.json().catch(() => ({ success: false })),
       ]);
       if (cData.success) setCourses(cData.data || []);
       if (myData.success) setMyCourses(myData.data || []);
       if (progData.success) setCompletedLessonIds(new Set(progData.data?.completedLessonIds || []));
       if (certData.success) setMyCerts(certData.data || []);
+      if (resData.success) setMyResults(resData.data || []);
     } catch {
       // Silencio seguro en recarga inicial
     }
@@ -123,6 +127,12 @@ export default function UserAcademyLMS() {
   const handleSubmitAssessment = async (e) => {
     e.preventDefault();
     if (!activeAssessment) return;
+    const totalQ = (activeAssessment.questions || []).length;
+    const answeredQ = Object.keys(answers).length;
+    if (answeredQ < totalQ) {
+      notify(`Responde todas las preguntas antes de enviar (${answeredQ}/${totalQ}).`);
+      return;
+    }
     const res = await fetch(`/api/academy/assessments/${activeAssessment.id}/submit`, {
       method: 'POST',
       headers: authHeaders(),
@@ -131,7 +141,7 @@ export default function UserAcademyLMS() {
     const data = await res.json();
     if (data.success) {
       setQuizResult(data.data);
-      notify(data.data.attempt.passed ? '¡Evaluación aprobada!' : 'Evaluación enviada. Revisa tu resultado.');
+      notify(data.message || 'Quiz enviado para revisión y calificación del administrador.');
       await loadAcademyData();
     } else {
       notify(data.message || 'Error enviando evaluación.');
@@ -353,24 +363,34 @@ export default function UserAcademyLMS() {
                           </button>
                         );
                       })}
-                      {moduleQuizzes.map((ass) => (
-                        <button
-                          key={ass.id}
-                          type="button"
-                          onClick={() => { setActiveAssessment(ass); setAnswers({}); setQuizResult(null); }}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border transition ${
-                            activeAssessment?.id === ass.id
-                              ? 'bg-primary text-white border-primary'
-                              : 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20'
-                          }`}
-                        >
-                          <span className="inline-flex items-center gap-1.5 truncate">
-                            <FileQuestion className="w-3.5 h-3.5 shrink-0" />
-                            {ass.title}
-                          </span>
-                          <span className="text-[10px] font-mono shrink-0">Quiz</span>
-                        </button>
-                      ))}
+                      {moduleQuizzes.map((ass) => {
+                        const latest = myResults.find((r) => Number(r.assessmentId) === Number(ass.id));
+                        const badgeText = !latest
+                          ? 'Quiz'
+                          : latest.reviewStatus === 'PENDING_REVIEW'
+                          ? 'En revisión'
+                          : latest.passed
+                          ? `Aprobado ${latest.percentage}%`
+                          : `Reprobado ${latest.percentage}%`;
+                        return (
+                          <button
+                            key={ass.id}
+                            type="button"
+                            onClick={() => { setActiveAssessment(ass); setAnswers({}); setQuizResult(null); }}
+                            className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border transition ${
+                              activeAssessment?.id === ass.id
+                                ? 'bg-primary text-white border-primary'
+                                : 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-1.5 truncate">
+                              <FileQuestion className="w-3.5 h-3.5 shrink-0" />
+                              {ass.title}
+                            </span>
+                            <span className="text-[10px] font-mono shrink-0">{badgeText}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );
@@ -400,8 +420,35 @@ export default function UserAcademyLMS() {
                 <form onSubmit={handleSubmitAssessment} className="space-y-5">
                   <div>
                     <h3 className="text-lg font-semibold text-text-main">{activeAssessment.title}</h3>
-                    <p className="text-xs text-text-muted">Nota mínima de aprobación: {activeAssessment.passingScore}%</p>
+                    <p className="text-xs text-text-muted">
+                      {(activeAssessment.questions || []).length} preguntas · Nota mínima de aprobación: {activeAssessment.passingScore}% · Revisado y calificado por el administrador.
+                    </p>
                   </div>
+                  {(() => {
+                    const prev = myResults.find((r) => Number(r.assessmentId) === Number(activeAssessment.id));
+                    if (!prev) return null;
+                    const isPending = prev.reviewStatus === 'PENDING_REVIEW';
+                    return (
+                      <div
+                        className={`p-4 rounded-xl border text-xs space-y-1 ${
+                          isPending
+                            ? 'bg-amber-500/10 border-amber-500/35'
+                            : prev.passed
+                            ? 'bg-emerald-500/10 border-emerald-500/35'
+                            : 'bg-red-500/10 border-red-500/35'
+                        }`}
+                      >
+                        <p className="font-semibold text-text-main">
+                          {isPending
+                            ? 'Estado actual: Enviado — Pendiente de revisión y calificación por el administrador.'
+                            : `Calificación del administrador: ${prev.percentage}% — ${prev.passed ? 'APROBADO' : 'REPROBADO'}`}
+                        </p>
+                        {prev.reviewerNotes && (
+                          <p className="text-text-muted">Observaciones del administrador: {prev.reviewerNotes}</p>
+                        )}
+                      </div>
+                    );
+                  })()}
                   {(activeAssessment.questions || []).map((q, qi) => (
                     <div key={q.id} className="p-4 rounded-xl bg-bg-main border border-border-card space-y-2.5">
                       <p className="text-sm font-medium text-text-main">{qi + 1}. {q.questionText}</p>
@@ -421,31 +468,23 @@ export default function UserAcademyLMS() {
                     </div>
                   ))}
                   <button type="submit" className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-medium">
-                    Enviar evaluación
+                    Enviar quiz para revisión del administrador
                   </button>
                   {quizResult && (
                     <div
                       className={`p-4 rounded-xl border text-xs space-y-2 ${
-                        quizResult.attempt.passed
+                        quizResult.attempt.reviewStatus === 'PENDING_REVIEW'
+                          ? 'bg-amber-500/10 border-amber-500/35'
+                          : quizResult.attempt.passed
                           ? 'bg-emerald-500/10 border-emerald-500/35'
-                          : 'bg-amber-500/10 border-amber-500/35'
+                          : 'bg-red-500/10 border-red-500/35'
                       }`}
                     >
                       <p className="font-semibold text-text-main">
-                        Resultado: {quizResult.attempt.percentage}% — {quizResult.attempt.passed ? 'APROBADO' : 'NO APROBADO (intenta de nuevo)'}
+                        {quizResult.attempt.reviewStatus === 'PENDING_REVIEW'
+                          ? '¡Quiz enviado! Tu evaluación fue recibida y está pendiente de revisión y calificación por el administrador.'
+                          : `Resultado: ${quizResult.attempt.percentage}% — ${quizResult.attempt.passed ? 'APROBADO' : 'REPROBADO'}`}
                       </p>
-                      {(quizResult.feedback || []).length > 0 && (
-                        <ul className="space-y-1.5 pt-1 border-t border-border-card/60">
-                          {quizResult.feedback.map((fb, idx) => (
-                            <li key={fb.questionId || idx} className="text-text-muted">
-                              <span className={fb.correct ? 'text-emerald-500 font-semibold' : 'text-amber-500 font-semibold'}>
-                                Pregunta {idx + 1}: {fb.correct ? 'Correcta' : 'Incorrecta'}
-                              </span>
-                              {fb.explanation ? ` — ${fb.explanation}` : ''}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
                       {quizResult.courseSync?.certificate && (
                         <p className="text-emerald-500 font-medium">
                           Certificado emitido: {quizResult.courseSync.certificate.certificateCode}

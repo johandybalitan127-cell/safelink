@@ -33,6 +33,9 @@ export default function AdminAcademyManager() {
   const [programs, setPrograms] = useState([]);
   const [diplomas, setDiplomas] = useState([]);
   const [selectableUsers, setSelectableUsers] = useState([]);
+  const [attempts, setAttempts] = useState([]);
+  const [gradeDrafts, setGradeDrafts] = useState({});
+  const [expandedAttemptId, setExpandedAttemptId] = useState(null);
   const [stats, setStats] = useState(null);
   const [students, setStudents] = useState([]);
   const [certificates, setCertificates] = useState([]);
@@ -97,7 +100,7 @@ export default function AdminAcademyManager() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [cRes, sRes, stRes, ceRes, pRes, dRes, uRes] = await Promise.all([
+      const [cRes, sRes, stRes, ceRes, pRes, dRes, uRes, atRes] = await Promise.all([
         fetch('/api/admin/academy/courses', { headers: authHeaders() }),
         fetch('/api/admin/academy/statistics', { headers: authHeaders() }),
         fetch('/api/admin/academy/students', { headers: authHeaders() }),
@@ -105,8 +108,9 @@ export default function AdminAcademyManager() {
         fetch('/api/admin/academy/programs', { headers: authHeaders() }),
         fetch('/api/admin/academy/diplomas', { headers: authHeaders() }),
         fetch('/api/admin/academy/users-selectable', { headers: authHeaders() }),
+        fetch('/api/admin/academy/attempts', { headers: authHeaders() }),
       ]);
-      const [cData, sData, stData, ceData, pData, dData, uData] = await Promise.all([
+      const [cData, sData, stData, ceData, pData, dData, uData, atData] = await Promise.all([
         cRes.json(),
         sRes.json(),
         stRes.json(),
@@ -114,6 +118,7 @@ export default function AdminAcademyManager() {
         pRes.json(),
         dRes.json(),
         uRes.json(),
+        atRes.json().catch(() => ({ success: false })),
       ]);
       if (cData.success) setCourses(cData.data || []);
       if (sData.success) setStats(sData.data || null);
@@ -132,6 +137,22 @@ export default function AdminAcademyManager() {
       }
       if (dData.success) setDiplomas(dData.data || []);
       if (uData.success) setSelectableUsers(uData.data || []);
+      if (atData.success) {
+        const list = atData.data || [];
+        setAttempts(list);
+        setGradeDrafts((prev) => {
+          const next = { ...prev };
+          list.forEach((a) => {
+            if (!next[a.id]) {
+              next[a.id] = {
+                percentage: a.reviewStatus === 'GRADED' ? a.percentage : (a.autoPercentage ?? 80),
+                reviewerNotes: a.reviewerNotes || '',
+              };
+            }
+          });
+          return next;
+        });
+      }
     } catch (err) {
       notify(`Error cargando datos LMS: ${err.message}`);
     } finally {
@@ -329,6 +350,26 @@ export default function AdminAcademyManager() {
     }
   };
 
+  const handleGradeAttempt = async (attemptId, passed) => {
+    const draft = gradeDrafts[attemptId] || { percentage: passed ? 100 : 50, reviewerNotes: '' };
+    const res = await fetch(`/api/admin/academy/attempts/${attemptId}/grade`, {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        percentage: Number(draft.percentage),
+        passed,
+        reviewerNotes: draft.reviewerNotes || '',
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      notify(data.message || (passed ? 'Quiz aprobado por el administrador.' : 'Quiz reprobado por el administrador.'));
+      await loadAll();
+    } else {
+      notify(data.message || `No se pudo calificar el quiz (HTTP ${res.status}).`);
+    }
+  };
+
   const handleRevokeCert = async (certId) => {
     const res = await fetch(`/api/admin/academy/certificates/${certId}/revoke`, {
       method: 'PATCH',
@@ -446,6 +487,11 @@ export default function AdminAcademyManager() {
         {[
           { id: 'courses', label: 'Cursos', icon: BookOpen },
           { id: 'builder', label: 'Constructor de cursos', icon: Layers },
+          {
+            id: 'quizzes',
+            label: `Revisión de Quizzes${attempts.filter((a) => a.reviewStatus === 'PENDING_REVIEW').length > 0 ? ` (${attempts.filter((a) => a.reviewStatus === 'PENDING_REVIEW').length})` : ''}`,
+            icon: FileQuestion,
+          },
           { id: 'students', label: 'Estudiantes y progreso', icon: Users },
           { id: 'certificates', label: 'Diplomas y Títulos', icon: Award },
         ].map((t) => {
@@ -848,6 +894,140 @@ export default function AdminAcademyManager() {
                 </div>
               )}
             </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2B: REVISIÓN Y CALIFICACIÓN DE QUIZZES POR EL ADMINISTRADOR */}
+      {tab === 'quizzes' && (
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl bg-bg-card border border-border-card flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-text-main flex items-center gap-2">
+                <FileQuestion className="w-4 h-4 text-primary" /> Revisión y calificación de quizzes de estudiantes
+              </h2>
+              <p className="text-xs text-text-muted">
+                Revisa las respuestas enviadas por cada estudiante, asigna la calificación final y aprueba o reprueba el quiz.
+              </p>
+            </div>
+            <span className="text-xs font-mono px-3 py-1 rounded-full bg-amber-500/15 text-amber-400">
+              Pendientes: {attempts.filter((a) => a.reviewStatus === 'PENDING_REVIEW').length}
+            </span>
+          </div>
+
+          {attempts.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-bg-card border border-border-card text-center text-xs text-text-muted">
+              Aún no hay quizzes enviados por estudiantes para revisar.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {attempts.map((att) => {
+                const draft = gradeDrafts[att.id] || { percentage: att.autoPercentage ?? 80, reviewerNotes: att.reviewerNotes || '' };
+                const isPending = att.reviewStatus === 'PENDING_REVIEW';
+                const isExpanded = expandedAttemptId === att.id;
+                return (
+                  <div key={att.id} className="p-5 rounded-2xl bg-bg-card border border-border-card space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-text-main">{att.assessment?.title || `Quiz #${att.assessmentId}`}</span>
+                          <span
+                            className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full ${
+                              isPending
+                                ? 'bg-amber-500/15 text-amber-400'
+                                : att.passed
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : 'bg-red-500/15 text-red-400'
+                            }`}
+                          >
+                            {isPending ? 'PENDIENTE DE REVISIÓN' : att.passed ? `APROBADO (${att.percentage}%)` : `REPROBADO (${att.percentage}%)`}
+                          </span>
+                        </div>
+                        <p className="text-xs text-text-muted">
+                          Estudiante: <strong className="text-text-main">{att.student?.fullName}</strong> ({att.student?.email}) · Enviado: {new Date(att.submittedAt).toLocaleString('es-CR')}
+                        </p>
+                        <p className="text-[11px] font-mono text-primary">
+                          Pre-revisión automática: {att.correctCount}/{att.totalQuestions} respuestas correctas ({att.autoPercentage}% sugerido · mínimo {att.assessment?.passingScore || 80}%)
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAttemptId(isExpanded ? null : att.id)}
+                        className="px-3 py-1.5 rounded-xl border border-border-card text-xs text-text-main hover:border-primary/40"
+                      >
+                        {isExpanded ? 'Ocultar respuestas' : 'Ver respuestas del estudiante'}
+                      </button>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="space-y-2 border-t border-border-card pt-3">
+                        {(att.details || []).map((d, idx) => (
+                          <div key={d.questionId || idx} className="p-3 rounded-xl bg-bg-main border border-border-card text-xs space-y-1">
+                            <p className="font-medium text-text-main">{idx + 1}. {d.questionText}</p>
+                            <p className={d.isCorrect ? 'text-emerald-400' : 'text-red-400'}>
+                              Respuesta del estudiante: {d.selectedOptionText} ({d.isCorrect ? 'Correcta' : 'Incorrecta'})
+                            </p>
+                            {!d.isCorrect && (
+                              <p className="text-text-muted">Respuesta esperada: {d.correctOptionText}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end border-t border-border-card pt-3">
+                      <div className="md:col-span-3">
+                        <label className="block text-[11px] text-text-muted mb-1">Nota final (0 - 100%)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={draft.percentage}
+                          onChange={(e) =>
+                            setGradeDrafts((prev) => ({
+                              ...prev,
+                              [att.id]: { ...draft, percentage: e.target.value },
+                            }))
+                          }
+                          className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                        />
+                      </div>
+                      <div className="md:col-span-5">
+                        <label className="block text-[11px] text-text-muted mb-1">Observaciones del administrador</label>
+                        <input
+                          type="text"
+                          placeholder="Retroalimentación para el estudiante..."
+                          value={draft.reviewerNotes}
+                          onChange={(e) =>
+                            setGradeDrafts((prev) => ({
+                              ...prev,
+                              [att.id]: { ...draft, reviewerNotes: e.target.value },
+                            }))
+                          }
+                          className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                        />
+                      </div>
+                      <div className="md:col-span-4 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleGradeAttempt(att.id, true)}
+                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium"
+                        >
+                          Aprobar quiz
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleGradeAttempt(att.id, false)}
+                          className="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-medium"
+                        >
+                          Reprobar quiz
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       )}

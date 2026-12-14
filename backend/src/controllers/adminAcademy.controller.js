@@ -800,6 +800,190 @@ async function revokeCertificate(req, res) {
   }
 }
 
+// --- REVISIÓN Y CALIFICACIÓN DE QUIZZES POR EL ADMINISTRADOR ---
+function buildQuestionReviewDetail(assessment, rawAnswers) {
+  const answersMap = rawAnswers && rawAnswers.answers ? rawAnswers.answers : (rawAnswers || {});
+  return (assessment?.questions || []).map((q) => {
+    const selectedId = Number(answersMap[q.id] ?? answersMap[String(q.id)]);
+    const opts = q.options || [];
+    const selectedOpt = opts.find((o) => Number(o.id) === selectedId);
+    const correctOpt = opts.find((o) => Boolean(o.isCorrect));
+    return {
+      questionId: q.id,
+      questionText: q.questionText,
+      selectedOptionText: selectedOpt ? selectedOpt.optionText : 'Sin responder',
+      correctOptionText: correctOpt ? correctOpt.optionText : '',
+      isCorrect: Boolean(selectedOpt && correctOpt && Number(selectedOpt.id) === Number(correctOpt.id)),
+      explanation: q.explanation || ''
+    };
+  });
+}
+
+async function listQuizAttempts(req, res) {
+  try {
+    const attempts = await AcademyAttempt.findAll({
+      include: [
+        { model: User, as: 'student', attributes: ['id', 'fullName', 'email'] },
+        {
+          model: AcademyAssessment,
+          as: 'assessment',
+          include: [
+            {
+              model: AcademyQuestion,
+              as: 'questions',
+              include: [{ model: AcademyQuestionOption, as: 'options' }]
+            }
+          ]
+        }
+      ],
+      order: [['submittedAt', 'DESC']]
+    });
+
+    const data = attempts.map((a) => {
+      const json = a.toJSON();
+      const meta = json.answersJson && typeof json.answersJson === 'object' ? json.answersJson : {};
+      const details = buildQuestionReviewDetail(json.assessment, meta);
+      const correctCount = details.filter((d) => d.isCorrect).length;
+      const autoPct = meta.autoPercentage !== undefined
+        ? meta.autoPercentage
+        : (details.length > 0 ? Math.round((correctCount / details.length) * 100) : json.percentage);
+      return {
+        id: json.id,
+        userId: json.userId,
+        assessmentId: json.assessmentId,
+        student: json.student,
+        assessment: json.assessment
+          ? { id: json.assessment.id, title: json.assessment.title, passingScore: json.assessment.passingScore, courseId: json.assessment.courseId, moduleId: json.assessment.moduleId }
+          : null,
+        attemptNumber: json.attemptNumber,
+        submittedAt: json.submittedAt,
+        percentage: json.percentage,
+        passed: json.passed,
+        autoPercentage: autoPct,
+        correctCount,
+        totalQuestions: details.length,
+        reviewStatus: meta.reviewStatus || 'GRADED',
+        reviewerNotes: meta.reviewerNotes || '',
+        reviewedAt: meta.reviewedAt || null,
+        details
+      };
+    });
+
+    return res.json({ success: true, data });
+  } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const data = lmsStore.attempts.map((a) => {
+        const ass = lmsStore.assessments.find((x) => x.id === a.assessmentId);
+        const student = findDemoUser(a.userId);
+        const details = buildQuestionReviewDetail(ass, a.answersJson);
+        const correctCount = details.filter((d) => d.isCorrect).length;
+        const autoPct = a.autoPercentage !== undefined
+          ? a.autoPercentage
+          : (details.length > 0 ? Math.round((correctCount / details.length) * 100) : a.percentage);
+        return {
+          id: a.id,
+          userId: a.userId,
+          assessmentId: a.assessmentId,
+          student: { id: student.id, fullName: student.fullName, email: student.email },
+          assessment: ass
+            ? { id: ass.id, title: ass.title, passingScore: ass.passingScore, courseId: ass.courseId, moduleId: ass.moduleId || null }
+            : null,
+          attemptNumber: a.attemptNumber || 1,
+          submittedAt: a.submittedAt,
+          percentage: a.percentage,
+          passed: Boolean(a.passed),
+          autoPercentage: autoPct,
+          correctCount,
+          totalQuestions: details.length,
+          reviewStatus: a.reviewStatus || 'PENDING_REVIEW',
+          reviewerNotes: a.reviewerNotes || '',
+          reviewedAt: a.reviewedAt || null,
+          details
+        };
+      });
+      return res.json({ success: true, data });
+    }
+    return res.status(500).json({ success: false, message: 'Error listando quizzes enviados.', error: err.message });
+  }
+}
+
+async function gradeQuizAttempt(req, res) {
+  try {
+    const attemptId = Number(req.params.id);
+    const { percentage, passed, reviewerNotes = '' } = req.body || {};
+    const finalPct = Math.max(0, Math.min(100, Number(percentage)));
+    if (Number.isNaN(finalPct)) {
+      return res.status(400).json({ success: false, message: 'Debes indicar una calificación numérica válida (0 a 100).' });
+    }
+    const finalPassed = typeof passed === 'boolean' ? passed : finalPct >= 80;
+
+    const attempt = await AcademyAttempt.findByPk(attemptId);
+    if (!attempt) {
+      return res.status(404).json({ success: false, message: 'Intento de quiz no encontrado.' });
+    }
+
+    const prevMeta = attempt.answersJson && typeof attempt.answersJson === 'object' ? attempt.answersJson : {};
+    const nextMeta = {
+      ...prevMeta,
+      reviewStatus: 'GRADED',
+      reviewerNotes: String(reviewerNotes || '').slice(0, 500),
+      reviewedBy: req.user.id,
+      reviewedAt: new Date().toISOString()
+    };
+
+    await attempt.update({
+      percentage: finalPct,
+      score: Math.round((finalPct / 100) * (attempt.maxScore || 100)),
+      passed: finalPassed,
+      answersJson: nextMeta
+    });
+
+    await logAdminAudit(req, 'LMS_GRADE_ATTEMPT', 'academy_attempts', attempt.id, {
+      percentage: finalPct,
+      passed: finalPassed,
+      reviewerNotes: nextMeta.reviewerNotes
+    });
+
+    return res.json({
+      success: true,
+      message: finalPassed ? 'Quiz calificado como APROBADO.' : 'Quiz calificado como REPROBADO.',
+      data: {
+        ...attempt.toJSON(),
+        reviewStatus: 'GRADED',
+        reviewerNotes: nextMeta.reviewerNotes,
+        reviewedAt: nextMeta.reviewedAt
+      }
+    });
+  } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const attemptId = Number(req.params.id);
+      const { percentage, passed, reviewerNotes = '' } = req.body || {};
+      const finalPct = Math.max(0, Math.min(100, Number(percentage)));
+      if (Number.isNaN(finalPct)) {
+        return res.status(400).json({ success: false, message: 'Debes indicar una calificación numérica válida (0 a 100).' });
+      }
+      const attempt = lmsStore.attempts.find((a) => a.id === attemptId);
+      if (!attempt) {
+        return res.status(404).json({ success: false, message: 'Intento de quiz no encontrado.' });
+      }
+      const finalPassed = typeof passed === 'boolean' ? passed : finalPct >= 80;
+      attempt.percentage = finalPct;
+      attempt.score = Math.round((finalPct / 100) * (attempt.maxScore || 100));
+      attempt.passed = finalPassed;
+      attempt.reviewStatus = 'GRADED';
+      attempt.reviewerNotes = String(reviewerNotes || '').slice(0, 500);
+      attempt.reviewedBy = req.user.id;
+      attempt.reviewedAt = new Date().toISOString();
+      return res.json({
+        success: true,
+        message: finalPassed ? 'Quiz calificado como APROBADO.' : 'Quiz calificado como REPROBADO.',
+        data: attempt
+      });
+    }
+    return res.status(500).json({ success: false, message: 'Error calificando quiz.', error: err.message });
+  }
+}
+
 module.exports = {
   listCourses,
   getCourseDetail,
@@ -819,5 +1003,7 @@ module.exports = {
   listStudents,
   getStatistics,
   listCertificates,
-  revokeCertificate
+  revokeCertificate,
+  listQuizAttempts,
+  gradeQuizAttempt
 };
