@@ -617,6 +617,7 @@ async function createAssessment(req, res) {
       const assessment = {
         id: nextLmsId(lmsStore.assessments),
         courseId: Number(req.body?.courseId),
+        moduleId: req.body?.moduleId ? Number(req.body.moduleId) : null,
         isFinalExam: false,
         title: String(req.body?.title || '').trim(),
         passingScore: Number(req.body?.passingScore) || 80,

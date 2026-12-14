@@ -429,6 +429,58 @@ async function submitAssessment(req, res) {
       }
     });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const assessmentId = Number(req.params.id);
+      const assessment = lmsStore.assessments.find((a) => a.id === assessmentId);
+      if (!assessment) {
+        return res.status(404).json({ success: false, message: 'Evaluación no encontrada.' });
+      }
+      const prevAttempts = lmsStore.attempts.filter((a) => a.userId === req.user.id && a.assessmentId === assessmentId);
+      if (prevAttempts.length >= (assessment.maxAttempts || 3)) {
+        return res.status(409).json({
+          success: false,
+          message: `Ha alcanzado el máximo de intentos permitidos (${assessment.maxAttempts || 3}).`
+        });
+      }
+      const answers = req.body?.answers || {};
+      let score = 0;
+      let maxScore = 0;
+      const feedback = [];
+      for (const q of (assessment.questions || [])) {
+        const pts = Number(q.points) || 50;
+        maxScore += pts;
+        const correctIds = (q.options || []).filter((o) => o.isCorrect).map((o) => Number(o.id)).sort();
+        const rawAns = answers[q.id] ?? answers[String(q.id)];
+        const selectedIds = (Array.isArray(rawAns) ? rawAns : (rawAns !== undefined ? [rawAns] : []))
+          .map((v) => Number(v))
+          .sort();
+        const isRight =
+          correctIds.length > 0 &&
+          correctIds.length === selectedIds.length &&
+          correctIds.every((val, idx) => val === selectedIds[idx]);
+        if (isRight) score += pts;
+        feedback.push({ questionId: q.id, correct: isRight, explanation: q.explanation || '' });
+      }
+      const percentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
+      const passed = percentage >= (assessment.passingScore || 80);
+      const attempt = {
+        id: nextLmsId(lmsStore.attempts),
+        userId: req.user.id,
+        assessmentId,
+        score,
+        maxScore,
+        percentage,
+        passed,
+        answersJson: answers,
+        attemptNumber: prevAttempts.length + 1,
+        submittedAt: new Date().toISOString()
+      };
+      lmsStore.attempts.unshift(attempt);
+      return res.status(201).json({
+        success: true,
+        data: { attempt, feedback, courseSync: null }
+      });
+    }
     return res.status(500).json({ success: false, message: 'Error calificando evaluación.', error: err.message });
   }
 }
@@ -442,6 +494,18 @@ async function getMyResults(req, res) {
     });
     return res.json({ success: true, data: attempts });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const data = lmsStore.attempts
+        .filter((a) => a.userId === req.user.id)
+        .map((a) => {
+          const ass = lmsStore.assessments.find((x) => x.id === a.assessmentId);
+          return {
+            ...a,
+            assessment: ass ? { id: ass.id, title: ass.title, passingScore: ass.passingScore, courseId: ass.courseId, moduleId: ass.moduleId || null } : null
+          };
+        });
+      return res.json({ success: true, data });
+    }
     return res.status(500).json({ success: false, message: 'Error consultando resultados.', error: err.message });
   }
 }

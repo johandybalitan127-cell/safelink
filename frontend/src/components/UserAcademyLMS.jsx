@@ -328,45 +328,70 @@ export default function UserAcademyLMS() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Sidebar izquierdo de módulos y lecciones */}
             <aside className="lg:col-span-4 space-y-3">
-              {(activeCourse.modules || []).map((mod, idx) => (
-                <div key={mod.id} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2">
-                  <p className="text-xs font-semibold text-text-main">Módulo {idx + 1}: {mod.title}</p>
-                  <div className="space-y-1">
-                    {(mod.lessons || []).map((les) => {
-                      const done = completedLessonIds.has(les.id);
-                      const isCurrent = activeLesson?.id === les.id && !activeAssessment;
-                      return (
+              {(activeCourse.modules || []).map((mod, idx) => {
+                const moduleQuizzes = (activeCourse.assessments || []).filter(
+                  (ass) => Number(ass.moduleId) === Number(mod.id)
+                );
+                return (
+                  <div key={mod.id} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2">
+                    <p className="text-xs font-semibold text-text-main">Módulo {idx + 1}: {mod.title}</p>
+                    <div className="space-y-1">
+                      {(mod.lessons || []).map((les) => {
+                        const done = completedLessonIds.has(les.id);
+                        const isCurrent = activeLesson?.id === les.id && !activeAssessment;
+                        return (
+                          <button
+                            key={les.id}
+                            type="button"
+                            onClick={() => { setActiveLesson(les); setActiveAssessment(null); setQuizResult(null); }}
+                            className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition ${
+                              isCurrent ? 'bg-primary text-white' : 'bg-bg-main text-text-main hover:border-primary/40'
+                            }`}
+                          >
+                            <span className="truncate">{les.title}</span>
+                            {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                      {moduleQuizzes.map((ass) => (
                         <button
-                          key={les.id}
+                          key={ass.id}
                           type="button"
-                          onClick={() => { setActiveLesson(les); setActiveAssessment(null); setQuizResult(null); }}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition ${
-                            isCurrent ? 'bg-primary text-white' : 'bg-bg-main text-text-main hover:border-primary/40'
+                          onClick={() => { setActiveAssessment(ass); setAnswers({}); setQuizResult(null); }}
+                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border transition ${
+                            activeAssessment?.id === ass.id
+                              ? 'bg-primary text-white border-primary'
+                              : 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20'
                           }`}
                         >
-                          <span className="truncate">{les.title}</span>
-                          {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                          <span className="inline-flex items-center gap-1.5 truncate">
+                            <FileQuestion className="w-3.5 h-3.5 shrink-0" />
+                            {ass.title}
+                          </span>
+                          <span className="text-[10px] font-mono shrink-0">Quiz</span>
                         </button>
-                      );
-                    })}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
 
-              {(activeCourse.assessments || []).map((ass) => (
-                <button
-                  key={ass.id}
-                  type="button"
-                  onClick={() => { setActiveAssessment(ass); setAnswers({}); setQuizResult(null); }}
-                  className={`w-full p-4 rounded-2xl border text-left text-xs font-semibold flex items-center gap-2 ${
-                    activeAssessment?.id === ass.id
-                      ? 'bg-primary text-white border-primary'
-                      : 'bg-bg-card border-border-card text-text-main'
-                  }`}
-                >
-                  <FileQuestion className="w-4 h-4 shrink-0" /> Evaluación: {ass.title}
-                </button>
-              ))}
+              {(activeCourse.assessments || [])
+                .filter((ass) => !ass.moduleId)
+                .map((ass) => (
+                  <button
+                    key={ass.id}
+                    type="button"
+                    onClick={() => { setActiveAssessment(ass); setAnswers({}); setQuizResult(null); }}
+                    className={`w-full p-4 rounded-2xl border text-left text-xs font-semibold flex items-center gap-2 ${
+                      activeAssessment?.id === ass.id
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-bg-card border-border-card text-text-main'
+                    }`}
+                  >
+                    <FileQuestion className="w-4 h-4 shrink-0" /> Evaluación: {ass.title}
+                  </button>
+                ))}
             </aside>
 
             {/* Área central de aprendizaje */}
@@ -399,10 +424,28 @@ export default function UserAcademyLMS() {
                     Enviar evaluación
                   </button>
                   {quizResult && (
-                    <div className="p-4 rounded-xl bg-primary/10 border border-primary/30 text-xs space-y-1">
+                    <div
+                      className={`p-4 rounded-xl border text-xs space-y-2 ${
+                        quizResult.attempt.passed
+                          ? 'bg-emerald-500/10 border-emerald-500/35'
+                          : 'bg-amber-500/10 border-amber-500/35'
+                      }`}
+                    >
                       <p className="font-semibold text-text-main">
-                        Resultado: {quizResult.attempt.percentage}% — {quizResult.attempt.passed ? 'APROBADO' : 'NO APROBADO'}
+                        Resultado: {quizResult.attempt.percentage}% — {quizResult.attempt.passed ? 'APROBADO' : 'NO APROBADO (intenta de nuevo)'}
                       </p>
+                      {(quizResult.feedback || []).length > 0 && (
+                        <ul className="space-y-1.5 pt-1 border-t border-border-card/60">
+                          {quizResult.feedback.map((fb, idx) => (
+                            <li key={fb.questionId || idx} className="text-text-muted">
+                              <span className={fb.correct ? 'text-emerald-500 font-semibold' : 'text-amber-500 font-semibold'}>
+                                Pregunta {idx + 1}: {fb.correct ? 'Correcta' : 'Incorrecta'}
+                              </span>
+                              {fb.explanation ? ` — ${fb.explanation}` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       {quizResult.courseSync?.certificate && (
                         <p className="text-emerald-500 font-medium">
                           Certificado emitido: {quizResult.courseSync.certificate.certificateCode}

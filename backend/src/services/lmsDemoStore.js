@@ -202,6 +202,7 @@ const lmsStore = {
     {
       id: 1,
       courseId: 1,
+      moduleId: null,
       programId: 1,
       isFinalExam: true,
       title: 'Evaluación Final Integral de Ciberseguridad',
@@ -233,7 +234,193 @@ const lmsStore = {
           ]
         }
       ]
-    }
+    },
+    ...[
+      // Curso 1: Fundamentos de ciberseguridad
+      {
+        m: 1, c: 1, title: 'Quiz Módulo 1: Introducción a la ciberseguridad',
+        qs: [
+          { t: '¿Cuál es el objetivo principal de la ciberseguridad en la vida cotidiana?', e: 'Protege tus cuentas, dispositivos y datos personales frente a robos y fraudes digitales.', opts: ['Proteger cuentas, dispositivos y datos personales contra accesos no autorizados', 'Acelerar la velocidad del Wi-Fi doméstico', 'Evitar actualizar el sistema operativo'] },
+          { t: '¿Por qué los ciberdelincuentes suelen crear sensación de urgencia?', e: 'La urgencia busca que actúes por impulso sin verificar la autenticidad del mensaje.', opts: ['Para evitar que verifiques la información con calma', 'Porque las entidades bancarias cierran cuentas en 5 minutos por SMS', 'Para mejorar la atención al cliente'] }
+        ]
+      },
+      {
+        m: 2, c: 1, title: 'Quiz Módulo 2: Protección de información personal',
+        qs: [
+          { t: '¿Qué ley costarricense protege a las personas frente al tratamiento de sus datos personales?', e: 'La Ley N.° 8968 regula la protección de la persona frente al tratamiento de sus datos personales en Costa Rica.', opts: ['Ley N.° 8968 de Protección de Datos Personales', 'Ley de Tránsito', 'Código de Comercio únicamente'] },
+          { t: '¿Es seguro enviar foto de tu cédula y número de cuenta IBAN a un desconocido por WhatsApp?', e: 'Nunca debes compartir documentos de identidad ni datos bancarios con contactos no verificados.', opts: ['No, esos datos pueden usarse para suplantar tu identidad o estafarte', 'Sí, siempre que digan ser de un banco', 'Sí, si la foto se envía en modo temporal'] }
+        ]
+      },
+      {
+        m: 3, c: 1, title: 'Quiz Módulo 3: Seguridad de cuentas',
+        qs: [
+          { t: '¿Cuál es la mejor práctica para proteger tus cuentas bancarias y de WhatsApp?', e: 'Usar contraseñas únicas y largas junto con autenticación de dos factores (2FA) bloquea la mayoría de intrusiones.', opts: ['Activar verificación en dos pasos (2FA) y usar contraseñas únicas', 'Usar la misma fecha de nacimiento en todas las apps', 'Anotar la clave en el estado de WhatsApp'] },
+          { t: 'Si un supuesto funcionario te pide dictarle el código de 6 dígitos que llegó a tu celular, ¿qué haces?', e: 'Ninguna entidad legítima te pedirá un código de verificación por llamada o chat.', opts: ['Cortar la comunicación y jamás compartir el código', 'Dictárselo rápido para evitar bloqueos', 'Reenviarlo por correo'] }
+        ]
+      },
+      // Curso 2: Detección de enlaces peligrosos
+      {
+        m: 4, c: 2, title: 'Quiz Módulo 1: Introducción al phishing',
+        qs: [
+          { t: '¿Qué es el phishing?', e: 'El phishing es un engaño que suplanta a entidades confiables para robar contraseñas, códigos o dinero.', opts: ['Un engaño que suplanta instituciones legítimas para robar datos o dinero', 'Una actualización oficial del navegador', 'Un antivirus gratuito'] },
+          { t: '¿Cuál es una señal típica de un correo o SMS de phishing?', e: 'Amenazas urgentes con enlaces externos para "desbloquear" tu cuenta son señales clásicas de phishing.', opts: ['Amenaza de bloqueo inmediato con un enlace para "verificar tu cuenta"', 'Un recordatorio general sin enlaces ni solicitud de claves', 'Un aviso dentro de tu app bancaria oficial'] }
+        ]
+      },
+      {
+        m: 5, c: 2, title: 'Quiz Módulo 2: Identificación de enlaces sospechosos',
+        qs: [
+          { t: '¿Cuál de estos dominios corresponde a una dirección sospechosa de suplantación bancaria?', e: 'Los dominios oficiales de bancos en Costa Rica no usan subdominios improvisados en dominios genéricos ni guiones extraños.', opts: ['https://bncr-verificacion-urgente-cr.xyz/login', 'https://www.bncr.fi.cr', 'https://www.hacienda.go.cr'] },
+          { t: '¿Por qué debes tener precaución con enlaces acortados (bit.ly, tinyurl) de desconocidos?', e: 'Los acortadores ocultan el dominio real al que serás redirigido.', opts: ['Porque ocultan el destino real del sitio web', 'Porque no funcionan en teléfonos celulares', 'Porque siempre son seguros'] }
+        ]
+      },
+      {
+        m: 6, c: 2, title: 'Quiz Módulo 3: Análisis preventivo con LinkGuard',
+        qs: [
+          { t: '¿Qué debes hacer antes de abrir un enlace sospechoso recibido por SMS o WhatsApp?', e: 'Puedes copiar el enlace sin abrirlo y analizarlo primero en LinkGuard de SafeLink AI.', opts: ['Copiar el enlace sin abrirlo y analizarlo en LinkGuard', 'Hacer clic para ver si pide contraseña', 'Reenviarlo a todos tus contactos para preguntar'] },
+          { t: 'Si un enlace obtiene resultado de "riesgo bajo", ¿garantiza al 100 % que es seguro?', e: 'Ninguna herramienta garantiza seguridad absoluta; siempre verifica el dominio oficial y nunca ingreses claves en sitios dudosos.', opts: ['No, siempre debes verificar el origen y nunca entregar claves sin confirmar', 'Sí, puedes ingresar tu pin y token sin revisar nada', 'Sí, significa que el banco lo aprobó'] }
+        ]
+      },
+      // Curso 3: Prevención de estafas con SINPE Móvil
+      {
+        m: 7, c: 3, title: 'Quiz Módulo 1: Introducción a SINPE Móvil',
+        qs: [
+          { t: '¿Qué medida preventiva reduce el impacto de un fraude con SINPE Móvil?', e: 'Configurar un límite diario acorde a tu uso y activar notificaciones bancarias te alerta de inmediato.', opts: ['Configurar límites diarios prudentes y activar alertas bancarias', 'Desactivar las notificaciones del banco', 'Compartir tu pin de cajero con familiares'] },
+          { t: '¿Necesitas ingresar a un enlace externo para recibir un SINPE Móvil?', e: 'Para recibir un SINPE Móvil jamás debes abrir enlaces ni ingresar tu usuario y contraseña bancaria.', opts: ['No, recibir un SINPE Móvil nunca requiere abrir enlaces ni digitar claves', 'Sí, siempre llega un link para "aceptar" el dinero', 'Solo si el monto supera ₡50 000'] }
+        ]
+      },
+      {
+        m: 8, c: 3, title: 'Quiz Módulo 2: Comprobantes falsos de SINPE Móvil',
+        qs: [
+          { t: '¿Puede una imagen o captura de pantalla confirmar por sí sola que te hicieron un SINPE Móvil?', e: 'Las capturas se pueden editar o generar con apps falsas; solo tu app bancaria oficial confirma el depósito.', opts: ['No, las capturas pueden ser editadas; debes revisar tu app bancaria', 'Sí, si tiene el logo del banco y un número de referencia', 'Sí, si la persona insiste en que ya salió'] },
+          { t: '¿Qué señal visual suele delatar un comprobante SINPE Móvil manipulado?', e: 'Tipografías distintas, alineación irregular, fechas incoherentes o falta de reflejo en tu cuenta son alertas clave.', opts: ['Tipografías inconsistentes, mala alineación y ausencia del depósito en tu cuenta', 'Que el monto esté en colones', 'Que el comprobante sea de día hábil'] }
+        ]
+      },
+      {
+        m: 9, c: 3, title: 'Quiz Módulo 3: Verificación de transferencias',
+        qs: [
+          { t: 'Vendes un artículo y el comprador envía un comprobante SINPE pidiendo entregar ya al mensajero. ¿Qué haces?', e: 'Nunca entregues un producto hasta confirmar el dinero acreditado directamente en tu banca en línea.', opts: ['Verificar primero el saldo acreditado en mi app bancaria antes de entregar', 'Entregar el producto de inmediato para no hacer esperar al mensajero', 'Pedirle otra captura de pantalla'] },
+          { t: 'Si alguien dice que te transfirió "de más por error" y pide que le devuelvas la diferencia ya, ¿qué debes hacer?', e: 'Es una estafa frecuente: verifica en tu banco real que el dinero realmente exista antes de mover fondos.', opts: ['Revisar mis movimientos reales en el banco y no devolver nada si no está acreditado', 'Devolver la diferencia inmediatamente por SINPE', 'Enviar mi clave temporal para que lo reverse'] }
+        ]
+      },
+      // Curso 4: Mensajes fraudulentos e ingeniería social
+      {
+        m: 10, c: 4, title: 'Quiz Módulo 1: Ingeniería social',
+        qs: [
+          { t: '¿En qué consiste la ingeniería social?', e: 'Manipula emociones como miedo, urgencia o confianza para que la víctima entregue datos o realice pagos.', opts: ['Manipulación psicológica para que entregues información o dinero voluntariamente', 'Un fallo físico del cable de internet', 'Una configuración de Bluetooth'] },
+          { t: '¿Cuál es un ejemplo clásico de ingeniería social en Costa Rica?', e: 'El "falso funcionario" (banco, Hacienda, CCSS o municipalidad) que exige trámites urgentes por llamada.', opts: ['Un supuesto funcionario de Hacienda o banco que exige actualizar datos en llamada', 'Un amigo que te saluda en persona', 'Una factura emitida en el supermercado'] }
+        ]
+      },
+      {
+        m: 11, c: 4, title: 'Quiz Módulo 2: Estafas por WhatsApp, SMS y correo',
+        qs: [
+          { t: 'Recibes un SMS diciendo que tu paquete de Correos está retenido y debes pagar en un enlace. ¿Qué haces?', e: 'Los enlaces en SMS de paquetes retenidos son una modalidad muy común de robo de tarjetas.', opts: ['No abrir el enlace y verificar únicamente en el sitio oficial o línea oficial', 'Ingresar los datos de mi tarjeta para liberar el paquete', 'Responder el SMS con mi dirección y cédula'] },
+          { t: 'Un supuesto familiar te escribe desde un "número nuevo" pidiendo un SINPE urgente. ¿Qué es lo correcto?', e: 'Siempre llama al número habitual del familiar o verifica por otro canal antes de transferir.', opts: ['Llamar directamente al número habitual del familiar para confirmar', 'Transferir de inmediato por ser una emergencia', 'Pedirle una foto de perfil'] }
+        ]
+      },
+      {
+        m: 12, c: 4, title: 'Quiz Módulo 3: Detección con ScamGuard',
+        qs: [
+          { t: '¿Cómo te ayuda ScamGuard de SafeLink AI ante un mensaje sospechoso?', e: 'ScamGuard analiza el texto para detectar urgencia artificial, suplantación y patrones de estafa en Costa Rica.', opts: ['Analiza el texto para detectar patrones de estafa e ingeniería social', 'Responde automáticamente al estafador desde tu WhatsApp', 'Bloquea tu línea telefónica'] },
+          { t: '¿Debes enviar información sensible (claves o pines) al reportar un mensaje sospechoso?', e: 'Nunca incluyas contraseñas, pines ni códigos privados; solo el mensaje sospechoso recibido.', opts: ['No, nunca compartas tus claves ni códigos personales', 'Sí, para que el análisis sea más rápido', 'Solo el número de PIN de la tarjeta'] }
+        ]
+      },
+      // Curso 5: Seguridad en redes sociales
+      {
+        m: 13, c: 5, title: 'Quiz Módulo 1: Protección de perfiles',
+        qs: [
+          { t: '¿Qué información conviene evitar publicar de forma abierta en redes sociales?', e: 'Evita exponer ubicación en tiempo real, fotos de cédula, placas, boletos con QR o rutinas diarias.', opts: ['Documentos de identidad, ubicación en tiempo real y datos familiares sensibles', 'Artículos de prevención de estafas', 'Consejos generales de estudio'] },
+          { t: '¿Qué configuración ayuda a proteger tu cuenta de Instagram o Facebook contra robos?', e: 'La autenticación en dos pasos (2FA) con app autenticadora protege tu perfil aunque filtren tu contraseña.', opts: ['Activar autenticación en dos pasos (2FA) y revisar inicios de sesión', 'Poner el perfil público con contraseña corta', 'Aceptar cualquier solicitud de amistad'] }
+        ]
+      },
+      {
+        m: 14, c: 5, title: 'Quiz Módulo 2: Suplantación de identidad',
+        qs: [
+          { t: '¿Cómo identificar un perfil clonado que suplanta a un conocido o comercio?', e: 'Suelen ser cuentas recién creadas, con pocas publicaciones, errores de escritura y solicitudes urgentes de dinero.', opts: ['Cuenta recién creada, pocas publicaciones y solicitud urgente de pagos o enlaces', 'Historial antiguo y confirmación por teléfono oficial', 'Publicaciones coherentes sin pedir dinero'] },
+          { t: '¿Qué debes hacer si detectas una oferta laboral en redes que exige un depósito previo?', e: 'Ningún empleo legítimo cobra depósitos previos para "activar pagos" o "reservar plaza".', opts: ['Desconfiar, no depositar dinero y analizar la oferta con OfferGuard', 'Depositar un monto pequeño para probar', 'Enviar foto de la tarjeta bancaria'] }
+        ]
+      },
+      {
+        m: 15, c: 5, title: 'Quiz Módulo 3: Navegación segura',
+        qs: [
+          { t: '¿Por qué es importante mantener actualizados el celular y el navegador?', e: 'Las actualizaciones corrigen vulnerabilidades de seguridad que explotan los atacantes.', opts: ['Porque corrigen fallos de seguridad que pueden explotar sitios maliciosos', 'Solo para cambiar el fondo de pantalla', 'No es necesario actualizar nunca'] },
+          { t: '¿Qué riesgo implica instalar aplicaciones (APK) enviadas por WhatsApp desde desconocidos?', e: 'Pueden contener malware diseñado para leer SMS, robar códigos bancarios o controlar el dispositivo.', opts: ['Pueden instalar malware capaz de robar códigos bancarios y controlar el equipo', 'Mejoran la batería del teléfono', 'Es obligatorio para usar SINPE Móvil'] }
+        ]
+      },
+      // Curso 6: Inteligencia artificial y amenazas digitales
+      {
+        m: 16, c: 6, title: 'Quiz Módulo 1: IA aplicada a la seguridad',
+        qs: [
+          { t: '¿Cuál es el rol de la inteligencia artificial en plataformas preventivas como SafeLink AI?', e: 'La IA detecta señales de riesgo rápidamente para orientar tu decisión, complementando la verificación oficial.', opts: ['Detectar patrones de riesgo rápidamente para apoyar decisiones más seguras', 'Reemplazar completamente la verificación con el banco', 'Adivinar contraseñas ajenas'] },
+          { t: '¿Qué limitación importante debes recordar sobre cualquier análisis con IA?', e: 'La IA evalúa indicadores, pero no puede confirmar movimientos bancarios reales ni sustituir canales oficiales.', opts: ['Es un apoyo preventivo y no sustituye la confirmación en canales bancarios oficiales', 'Es infalible en el 100 % de los casos', 'Puede acceder directamente a las cuentas bancarias'] }
+        ]
+      },
+      {
+        m: 17, c: 6, title: 'Quiz Módulo 2: Deepfakes y audios manipulados',
+        qs: [
+          { t: '¿Cómo puedes proteger a tu familia contra estafas con clonación de voz (deepfake)?', e: 'Acordar una palabra clave familiar y devolver la llamada al número habitual desarma las estafas de voz clonada.', opts: ['Acordar una palabra clave familiar y devolver la llamada al número real', 'Transferir dinero apenas escuches una voz parecida', 'Publicar más audios largos en perfiles públicos'] },
+          { t: '¿Puede una transcripción automática por sí sola confirmar la identidad real de quien llama?', e: 'No; una transcripción solo convierte voz a texto y ayuda a detectar guiones de estafa, no certifica identidad.', opts: ['No, ayuda a detectar patrones de fraude pero no certifica identidad', 'Sí, garantiza legalmente quién habla', 'Sí, si la llamada dura más de 1 minuto'] }
+        ]
+      },
+      {
+        m: 18, c: 6, title: 'Quiz Módulo 3: Herramientas de SafeLink AI',
+        qs: [
+          { t: '¿Qué agente de SafeLink AI está especializado en revisar llamadas sospechosas o guiones de estafa telefónica?', e: 'CallGuard AI detecta llamadas carcelarias, falso OIJ/Hacienda, llamadas tripartitas y secuestro virtual.', opts: ['CallGuard AI', 'OfferGuard AI', 'MailGuard AI'] },
+          { t: '¿Qué agente debes usar para revisar una captura de comprobante SINPE Móvil?', e: 'VisionGuard OCR & Vision analiza texto e inconsistencias visuales en comprobantes SINPE Móvil.', opts: ['VisionGuard OCR & Vision', 'CallGuard AI', 'SafeCoach únicamente'] }
+        ]
+      },
+      // Curso 7: Respuesta ante incidentes digitales
+      {
+        m: 19, c: 7, title: 'Quiz Módulo 1: Identificación de incidentes',
+        qs: [
+          { t: '¿Cuál es una señal clara de que tu cuenta podría estar comprometida?', e: 'Alertas de inicio de sesión desde dispositivos desconocidos o movimientos no reconocidos exigen acción inmediata.', opts: ['Alertas de inicio de sesión desconocidos o mensajes enviados que tú no escribiste', 'Recibir un boletín al que te suscribiste', 'Que el teléfono pida actualizar'] },
+          { t: 'Si sospechas que ingresaste tu clave bancaria en una página falsa, ¿qué debes hacer primero?', e: 'Cambia tus contraseñas desde un dispositivo seguro y contacta inmediatamente a tu banco por su línea oficial.', opts: ['Contactar de inmediato a tu banco oficial y cambiar tus claves desde otro equipo', 'Esperar una semana a ver si pasa algo', 'Volver a ingresar la clave en la misma página'] }
+        ]
+      },
+      {
+        m: 20, c: 7, title: 'Quiz Módulo 2: Qué hacer ante una estafa en Costa Rica',
+        qs: [
+          { t: '¿Cuál es la línea confidencial del OIJ en Costa Rica para reportar información y orientarse ante delitos?', e: 'La línea confidencial del OIJ es 800-8000-645 y debes presentar denuncia formal conservando evidencias.', opts: ['800-8000-645 (OIJ Costa Rica)', '1100', '9999'] },
+          { t: '¿Por qué es importante conservar capturas, números telefónicos y enlaces después de sufrir un intento de estafa?', e: 'Las evidencias respaldan el reclamo ante el banco y la denuncia formal ante el OIJ.', opts: ['Porque sirven como evidencia para el banco y la denuncia formal ante el OIJ', 'No sirven de nada, es mejor borrar todo', 'Para publicarlos con datos personales de terceros'] }
+        ]
+      },
+      {
+        m: 21, c: 7, title: 'Quiz Módulo 3: Recuperación y prevención',
+        qs: [
+          { t: 'Después de cambiar tu contraseña comprometida, ¿qué paso adicional debes realizar?', e: 'Cerrar todas las sesiones activas en otros dispositivos y activar 2FA impide que el atacante mantenga acceso.', opts: ['Cerrar todas las sesiones abiertas en otros dispositivos y activar 2FA', 'Usar la misma clave anterior con un punto al final', 'Desinstalar el antivirus'] },
+          { t: '¿Qué hábito mantiene protegida a tu familia a largo plazo?', e: 'Conversar sobre modalidades de estafa y verificar siempre antes de hacer clic o transferir dinero.', opts: ['Verificar siempre antes de hacer clic o transferir y compartir prevención en familia', 'Confiar en todos los mensajes reenviados', 'Nunca revisar los estados de cuenta'] }
+        ]
+      }
+    ].map((item) => ({
+      id: 100 + item.m,
+      courseId: item.c,
+      moduleId: item.m,
+      isFinalExam: false,
+      title: item.title,
+      passingScore: 80,
+      maxAttempts: 3,
+      timeLimitMinutes: 15,
+      status: 'PUBLISHED',
+      questions: item.qs.map((q, qi) => {
+        const qId = item.m * 100 + (qi + 1);
+        return {
+          id: qId,
+          questionText: q.t,
+          questionType: 'SINGLE_CHOICE',
+          points: 50,
+          explanation: q.e,
+          options: (() => {
+            const raw = q.opts.map((text, oi) => ({
+              id: qId * 10 + (oi + 1),
+              optionText: text,
+              isCorrect: oi === 0
+            }));
+            const shift = (item.m + qi) % raw.length;
+            const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
+            return rotated.map((opt, idx) => ({ ...opt, orderIndex: idx + 1 }));
+          })()
+        };
+      })
+    }))
   ],
   enrollments: [
     { id: 1, userId: 3, courseId: 1, status: 'COMPLETED', progressPercent: 100, enrolledAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() },

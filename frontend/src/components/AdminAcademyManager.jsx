@@ -76,10 +76,11 @@ export default function AdminAcademyManager() {
   });
   const [uploadingVideo, setUploadingVideo] = useState(false);
 
-  // Formulario evaluación rápida
+  // Formulario evaluación rápida / quiz por módulo
   const [assessForm, setAssessForm] = useState({
+    moduleId: '',
     title: '',
-    passingScore: 70,
+    passingScore: 80,
     questionText: '',
     opt1: '',
     opt2: '',
@@ -304,8 +305,9 @@ export default function AdminAcademyManager() {
       headers: authHeaders(),
       body: JSON.stringify({
         courseId: selectedCourse.id,
+        moduleId: assessForm.moduleId ? Number(assessForm.moduleId) : null,
         title: assessForm.title,
-        passingScore: Number(assessForm.passingScore) || 70,
+        passingScore: Number(assessForm.passingScore) || 80,
         questions: [
           {
             questionText: assessForm.questionText,
@@ -318,8 +320,8 @@ export default function AdminAcademyManager() {
       }),
     });
     if (res.ok) {
-      notify('Evaluación guardada correctamente.');
-      setAssessForm({ title: '', passingScore: 70, questionText: '', opt1: '', opt2: '', opt3: '', correctIdx: 0, explanation: '' });
+      notify('Quiz / evaluación guardada correctamente.');
+      setAssessForm({ moduleId: assessForm.moduleId, title: '', passingScore: 80, questionText: '', opt1: '', opt2: '', opt3: '', correctIdx: 0, explanation: '' });
       await openBuilder(selectedCourse.id);
     } else {
       const errData = await res.json().catch(() => ({}));
@@ -691,6 +693,19 @@ export default function AdminAcademyManager() {
                             {(mod.lessons || []).length === 0 && (
                               <p className="text-xs text-text-muted">Sin lecciones todavía. Agrégalas desde el panel derecho.</p>
                             )}
+                            {(selectedCourse.assessments || [])
+                              .filter((a) => Number(a.moduleId) === Number(mod.id))
+                              .map((q) => (
+                                <div key={q.id} className="p-3 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-between text-xs">
+                                  <div className="flex items-center gap-2">
+                                    <FileQuestion className="w-3.5 h-3.5 text-primary shrink-0" />
+                                    <span className="font-medium text-text-main">{q.title}</span>
+                                  </div>
+                                  <span className="text-[10px] font-mono text-primary">
+                                    Quiz · {(q.questions || []).length} preg. · {q.passingScore}%
+                                  </span>
+                                </div>
+                              ))}
                           </div>
                         )}
                       </div>
@@ -786,10 +801,20 @@ export default function AdminAcademyManager() {
                     </form>
 
                     <form onSubmit={handleAddAssessment} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2.5">
-                      <h3 className="text-xs font-semibold text-text-main">3. Crear evaluación del curso</h3>
+                      <h3 className="text-xs font-semibold text-text-main">3. Crear quiz del módulo o curso</h3>
+                      <select
+                        value={assessForm.moduleId}
+                        onChange={(e) => setAssessForm({ ...assessForm, moduleId: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      >
+                        <option value="">Evaluación general del curso (todos los módulos)</option>
+                        {(selectedCourse.modules || []).map((m) => (
+                          <option key={m.id} value={m.id}>Quiz para: {m.title}</option>
+                        ))}
+                      </select>
                       <input
                         required
-                        placeholder="Título de la evaluación"
+                        placeholder="Título del quiz (ej. Quiz Módulo 1)"
                         value={assessForm.title}
                         onChange={(e) => setAssessForm({ ...assessForm, title: e.target.value })}
                         className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
@@ -803,12 +828,20 @@ export default function AdminAcademyManager() {
                       />
                       <input required placeholder="Opción 1" value={assessForm.opt1} onChange={(e) => setAssessForm({ ...assessForm, opt1: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main" />
                       <input required placeholder="Opción 2" value={assessForm.opt2} onChange={(e) => setAssessForm({ ...assessForm, opt2: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main" />
+                      <input placeholder="Opción 3 (opcional)" value={assessForm.opt3} onChange={(e) => setAssessForm({ ...assessForm, opt3: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main" />
                       <select value={assessForm.correctIdx} onChange={(e) => setAssessForm({ ...assessForm, correctIdx: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main">
                         <option value={0}>Respuesta correcta: Opción 1</option>
                         <option value={1}>Respuesta correcta: Opción 2</option>
+                        {assessForm.opt3.trim() && <option value={2}>Respuesta correcta: Opción 3</option>}
                       </select>
+                      <input
+                        placeholder="Explicación educativa de la respuesta (opcional)"
+                        value={assessForm.explanation}
+                        onChange={(e) => setAssessForm({ ...assessForm, explanation: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main"
+                      />
                       <button type="submit" className="w-full py-2 rounded-xl bg-primary text-white text-xs font-medium">
-                        Guardar evaluación
+                        Guardar quiz
                       </button>
                     </form>
                   </div>
