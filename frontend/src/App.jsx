@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import {
   ShieldCheck, Activity, Search, AlertTriangle, ShieldAlert, CheckCircle2,
   FileText, Users, Eye, Database, Lock, Mail, Link as LinkIcon, MessageSquare,
-  Image as ImageIcon, Briefcase, Bot, GraduationCap, ChevronRight, Download,
+  Image as ImageIcon, Briefcase, Headphones, GraduationCap, ChevronRight, Download,
   ArrowRight, Shield, Layers, HelpCircle, AlertOctagon, History, UserCheck,
-  Smartphone, Monitor, LogOut, CheckSquare, Sparkles, Filter, RefreshCw,
+  Smartphone, Monitor, LogOut, CheckSquare, Compass, Filter, RefreshCw,
   Sun, Moon, Menu, X, Building2, DollarSign, Trash2, Plus, Bell, ChevronLeft, Info
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
@@ -255,7 +255,7 @@ export default function App() {
     : [
         { id: userDashboard, label: 'Mi dashboard', icon: Activity },
         { id: '08 Centro de análisis', label: 'Nuevo análisis', icon: Search },
-        { id: '23 MailGuard', label: 'Agentes IA', icon: Bot },
+        { id: '23 MailGuard', label: 'Agentes IA', icon: ShieldCheck },
         { id: '31 Reputación externa', label: 'Hacienda & BCCR', icon: Building2 },
         { id: '09 Historial', label: 'Historial de análisis', icon: History },
         { id: '11 Centro de amenazas', label: 'Mis alertas', icon: ShieldAlert },
@@ -1549,7 +1549,7 @@ export default function App() {
 
                         <div className="space-y-3 pt-2">
                           <div className="flex items-start gap-3 bg-white/10 border border-white/10 rounded-2xl p-3 backdrop-blur-sm">
-                            <Sparkles className="w-4 h-4 text-pink-300 shrink-0 mt-0.5" />
+                            <ShieldCheck className="w-4 h-4 text-pink-300 shrink-0 mt-0.5" />
                             <p className="text-xs text-purple-50 leading-snug">
                               9 agentes de IA especializados en phishing, SINPE Móvil y suplantación local.
                             </p>
@@ -1941,7 +1941,7 @@ export default function App() {
                         { title: 'Verificar enlace', desc: 'Analiza una URL.', target: '24 LinkGuard', icon: LinkIcon },
                         { title: 'Analizar mensaje', desc: 'WhatsApp y SMS.', target: '25 ScamGuard', icon: MessageSquare },
                         { title: 'Verificar SINPE', desc: 'Revisa comprobantes.', target: '26 VisionGuard', icon: ImageIcon },
-                        { title: 'Asistente IA', desc: 'Resuelve tus dudas.', target: '28 SafeAssistant', icon: Bot }
+                        { title: 'Asistente IA', desc: 'Resuelve tus dudas.', target: '28 SafeAssistant', icon: Headphones }
                       ].map((card) => {
                         const CardIcon = card.icon;
                         return (
@@ -1994,7 +1994,7 @@ export default function App() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                       {[
                         { title: 'Verificar enlace o mensaje', desc: 'Analiza URLs, correos o mensajes sospechosos', target: '08 Centro de análisis', icon: Search },
-                        { title: 'SafeAssistant 24/7', desc: 'Pregunta al asistente preventivo de CR', target: '28 SafeAssistant', icon: Bot },
+                        { title: 'SafeAssistant 24/7', desc: 'Pregunta al asistente preventivo de CR', target: '28 SafeAssistant', icon: Headphones },
                         { title: 'Hacienda & BCCR', desc: 'Consulta cédulas y tipo de cambio oficial', target: '31 Reputación externa', icon: Building2 },
                         { title: 'Reportar estafa', desc: 'Registra incidentes y protege a la comunidad', target: '13 Reportes', icon: AlertTriangle },
                         { title: 'Alertas activas CR', desc: 'Revisa campañas recientes de fraude', target: '11 Centro de amenazas', icon: ShieldAlert },
@@ -2151,7 +2151,7 @@ export default function App() {
                   {/* 3 Métricas Operativas */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     {dashboardMetrics.map((m, idx) => {
-                      const MIcon = idx === 0 ? Users : idx === 1 ? Bot : ShieldAlert;
+                      const MIcon = idx === 0 ? Users : idx === 1 ? ShieldCheck : ShieldAlert;
                       return (
                         <div key={idx} className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
                           <div>
@@ -2566,7 +2566,7 @@ export default function App() {
                   <div className="bg-bg-card border border-primary/40 rounded-2xl p-5 space-y-4 shadow-md">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center gap-2">
-                        <Sparkles className="w-5 h-5 text-primary" />
+                        <Compass className="w-5 h-5 text-primary" />
                         <div>
                           <h2 className="text-sm font-bold text-text-main">SafeDoc AI · Documentación Automática</h2>
                           <p className="text-[11px] text-text-muted">Redacta informes técnicos, ejecutivos o de auditoría Ley 8968 usando tus datos reales de MySQL</p>
@@ -2615,7 +2615,7 @@ export default function App() {
                           </>
                         ) : (
                           <>
-                            <Sparkles className="w-3.5 h-3.5" />
+                            <Compass className="w-3.5 h-3.5" />
                             <span>Generar Documentación Automática</span>
                           </>
                         )}
@@ -4138,7 +4138,7 @@ export default function App() {
                 {[
                   { id: userDashboard, label: 'Inicio', icon: Activity },
                   { id: '08 Centro de análisis', label: 'Analizar', icon: Search },
-                  { id: '23 MailGuard', label: 'Agentes', icon: Bot },
+                  { id: '23 MailGuard', label: 'Agentes', icon: ShieldCheck },
                   { id: '11 Centro de amenazas', label: 'Alertas', icon: ShieldAlert },
                   { id: '17 Perfil', label: 'Cuenta', icon: UserCheck }
                 ].map((tab) => {
@@ -4190,7 +4190,7 @@ export default function App() {
             <div className="w-80 sm:w-96 bg-bg-card border border-primary/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[460px]">
               <div className="p-3 bg-primary text-white flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Bot className="w-4 h-4" />
+                  <Headphones className="w-4 h-4" />
                   <span className="text-xs font-bold">SafeAssistant 24/7</span>
                 </div>
                 <button type="button" onClick={() => setFloatingChatOpen(false)} className="hover:opacity-80" aria-label="Cerrar asistente">
@@ -4226,7 +4226,7 @@ export default function App() {
             title="Abrir SafeAssistant"
             aria-label="Abrir SafeAssistant"
           >
-            <Bot className="w-6 h-6" />
+            <Headphones className="w-6 h-6" />
           </button>
         </div>
       )}

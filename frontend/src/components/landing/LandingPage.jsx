@@ -13,11 +13,11 @@ import {
   Moon,
   Menu,
   X,
-  Sparkles,
+  Compass,
   PhoneIncoming,
   FileText,
   GraduationCap,
-  Bot,
+  Headphones,
   BellRing,
   AudioLines,
   Image as ImageIcon,
@@ -61,7 +61,7 @@ function AINeuralCoreFallback() {
   return (
     <div className="w-full h-[360px] sm:h-[440px] rounded-3xl bg-gradient-to-br from-[#2E0E4F] via-[#4C1D75] to-[#180828] border border-purple-500/30 flex flex-col items-center justify-center p-6 text-center gap-4">
       <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-[#9333EA] to-[#DB2777] flex items-center justify-center shadow-lg shadow-purple-500/30">
-        <Bot className="w-10 h-10 text-white" />
+        <ShieldCheck className="w-10 h-10 text-white" />
       </div>
       <span className="text-xs font-mono text-purple-200">Cargando núcleo 3D de agentes IA...</span>
     </div>
@@ -117,7 +117,7 @@ const ACADEMY_TOPICS = [
 ];
 
 const AUDIENCE_GROUPS = [
-  { title: 'Jóvenes', desc: 'Protección frente a enlaces virales, redes sociales y falsas ofertas de empleo.', icon: Sparkles },
+  { title: 'Jóvenes', desc: 'Protección frente a enlaces virales, redes sociales y falsas ofertas de empleo.', icon: Compass },
   { title: 'Adultos mayores', desc: 'Orientación clara y accesible ante llamadas engañosas y mensajes de suplantación.', icon: HeartHandshake },
   { title: 'Emprendedores', desc: 'Herramientas de apoyo para validar comprobantes SINPE Móvil y ventas en línea.', icon: Briefcase },
   { title: 'Familias', desc: 'Educación preventiva práctica para cuidar cuentas, dispositivos y privacidad en casa.', icon: Home },
@@ -370,7 +370,7 @@ export default function LandingPage({
             >
               <motion.div variants={fadeUp} custom={0} className="inline-flex">
                 <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-primary/10 border border-primary/20 text-primary backdrop-blur-sm">
-                  <Sparkles className="w-4 h-4 text-primary" />
+                  <ShieldCheck className="w-4 h-4 text-primary" />
                   Inteligencia artificial al servicio de tu seguridad
                 </span>
               </motion.div>
@@ -987,7 +987,7 @@ export default function LandingPage({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 font-bold text-sm text-text-main">
-                      <Bot className="w-4 h-4 text-primary" />
+                      <Headphones className="w-4 h-4 text-primary" />
                       {agent.name}
                     </span>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary">

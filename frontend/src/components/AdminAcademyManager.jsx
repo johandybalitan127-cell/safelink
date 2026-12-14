@@ -17,7 +17,8 @@ import {
   ChevronRight,
   FileQuestion,
   RefreshCw,
-  Sparkles,
+  PenTool,
+  ListPlus,
   Send,
   MessageSquare,
 } from 'lucide-react';
@@ -1225,7 +1226,7 @@ export default function AdminAcademyManager() {
                     <form onSubmit={handleAiGenerateModule} className="p-4 rounded-2xl bg-gradient-to-br from-primary/15 via-bg-card to-bg-card border border-primary/40 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-xs font-semibold text-text-main flex items-center gap-1.5">
-                          <Sparkles className="w-4 h-4 text-primary" /> Agente IA · Crear módulo automático
+                          <Layers className="w-4 h-4 text-primary" /> Agente IA · Crear módulo automático
                         </h3>
                         <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary">DeepSeek AI</span>
                       </div>
@@ -1272,7 +1273,7 @@ export default function AdminAcademyManager() {
                         disabled={aiModLoading}
                         className="w-full py-2.5 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
+                        <ListPlus className="w-3.5 h-3.5" />
                         {aiModLoading ? 'Generando módulo con IA...' : 'Generar y guardar módulo con IA'}
                       </button>
                     </form>
@@ -1375,7 +1376,7 @@ export default function AdminAcademyManager() {
                       {/* Asistente IA para generar preguntas y opciones */}
                       <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 space-y-2">
                         <p className="text-[11px] font-medium text-text-main flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-primary" /> Pedirle al agente IA preguntas y opciones
+                          <ListPlus className="w-3.5 h-3.5 text-primary" /> Pedirle al agente IA preguntas y opciones
                         </p>
                         <input
                           placeholder="Escribe al agente (ej. Crea preguntas sobre phishing bancario en Costa Rica)"
@@ -1400,7 +1401,7 @@ export default function AdminAcademyManager() {
                             onClick={handleAiGenerateQuizQuestions}
                             className="flex-1 py-1.5 px-3 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center justify-center gap-1 disabled:opacity-60"
                           >
-                            <Sparkles className="w-3.5 h-3.5" />
+                            <ListPlus className="w-3.5 h-3.5" />
                             {aiQuizLoading ? 'Generando...' : 'Generar preguntas con IA'}
                           </button>
                         </div>
@@ -1419,7 +1420,7 @@ export default function AdminAcademyManager() {
                                   onClick={() => handleAiWriteOptionsForQuestion(qIdx)}
                                   className="px-2 py-1 rounded-lg bg-primary/15 text-primary hover:bg-primary/25 text-[10px] font-medium inline-flex items-center gap-1 disabled:opacity-50"
                                 >
-                                  <Sparkles className="w-3 h-3" />
+                                  <PenTool className="w-3 h-3" />
                                   {aiOptionLoadingIdx === qIdx ? 'Escribiendo...' : 'IA: escribir opciones'}
                                 </button>
                                 {quizQuestions.length > 1 && (

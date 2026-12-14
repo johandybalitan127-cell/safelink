@@ -9,7 +9,6 @@ import {
   ScanSearch,
   ArrowRight,
   Info,
-  Sparkles,
 } from 'lucide-react';
 
 const DEMO_TABS = [
@@ -337,7 +336,7 @@ export default function InteractiveDemo({ onTryRealAnalysis }) {
             {isScanning ? (
               <div className="py-10 text-center space-y-3">
                 <div className="w-12 h-12 rounded-2xl bg-primary/15 border border-primary/30 text-primary flex items-center justify-center mx-auto animate-pulse">
-                  <Sparkles className="w-6 h-6" />
+                  <ScanSearch className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-semibold text-text-main">
                   {PIPELINE_STEPS[Math.min(scanStage, PIPELINE_STEPS.length - 1)]}...

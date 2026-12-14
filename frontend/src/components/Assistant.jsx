@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, Bot, Shield, User, Sparkles } from 'lucide-react';
+import { Send, Headphones, Shield, User, ShieldCheck } from 'lucide-react';
 
 export default function Assistant() {
   const [messages, setMessages] = useState([
@@ -58,7 +58,7 @@ export default function Assistant() {
       <div className="p-4 border-b border-[#222222] bg-[#000000]/60 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-[#222222] border border-[#A855F7]/30 flex items-center justify-center text-[#D8B4FE]">
-            <Bot className="w-5 h-5" />
+            <Headphones className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-sm font-bold text-[#F8F5FF]">SafeAssistant Ciudadano</h2>
@@ -80,7 +80,7 @@ export default function Assistant() {
           >
             {msg.role === 'assistant' && (
               <div className="w-7 h-7 rounded-lg bg-[#222222] border border-[#222222] flex items-center justify-center text-[#D8B4FE] shrink-0 mt-1">
-                <Sparkles className="w-3.5 h-3.5" />
+                <ShieldCheck className="w-3.5 h-3.5" />
               </div>
             )}
             <div

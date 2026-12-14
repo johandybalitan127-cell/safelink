@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState, useEffect } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Float, Html, Line } from '@react-three/drei';
-import { Bot } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 const AGENT_NODES = [
   { name: 'MailGuard', pos: [-2.1, 1.2, 0.3], color: '#A855F7' },
@@ -115,7 +115,7 @@ export function AINeuralCoreFallback() {
   return (
     <div className="w-full h-[340px] sm:h-[420px] rounded-3xl bg-gradient-to-br from-[#2E0E4F] via-[#4C1D75] to-[#180828] border border-purple-500/30 flex flex-col items-center justify-center p-6 text-center gap-4">
       <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-[#9333EA] to-[#DB2777] flex items-center justify-center shadow-lg shadow-purple-500/30">
-        <Bot className="w-10 h-10 text-white" />
+        <ShieldCheck className="w-10 h-10 text-white" />
       </div>
       <div className="flex flex-wrap justify-center gap-2 max-w-md">
         {AGENT_NODES.map((n) => (
