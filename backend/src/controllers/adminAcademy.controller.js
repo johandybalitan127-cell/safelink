@@ -214,6 +214,12 @@ async function updateCourse(req, res) {
     await logAdminAudit(req, 'LMS_UPDATE_COURSE', 'academy_courses', course.id, { fields: Object.keys(updates) });
     return res.json({ success: true, data: course });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const c = lmsStore.courses.find((x) => x.id === Number(req.params.id));
+      if (!c) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      Object.assign(c, req.body || {});
+      return res.json({ success: true, data: c });
+    }
     return res.status(500).json({ success: false, message: 'Error actualizando curso.', error: err.message });
   }
 }
@@ -308,6 +314,13 @@ async function duplicateCourse(req, res) {
     await logAdminAudit(req, 'LMS_DUPLICATE_COURSE', 'academy_courses', copy.id, { sourceId: original.id });
     return res.status(201).json({ success: true, data: copy });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const orig = lmsStore.courses.find((x) => x.id === Number(req.params.id));
+      if (!orig) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      const copy = { ...orig, id: nextLmsId(lmsStore.courses), title: `${orig.title} (Copia)`, slug: `${orig.slug}-copia-${Date.now().toString(36)}`, status: 'DRAFT' };
+      lmsStore.courses.push(copy);
+      return res.status(201).json({ success: true, data: copy });
+    }
     return res.status(500).json({ success: false, message: 'Error duplicando curso.', error: err.message });
   }
 }
@@ -335,6 +348,12 @@ async function deleteCourse(req, res) {
     await logAdminAudit(req, 'LMS_DELETE_COURSE', 'academy_courses', req.params.id, {});
     return res.json({ success: true, deleted: true });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const idx = lmsStore.courses.findIndex((x) => x.id === Number(req.params.id));
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      lmsStore.courses.splice(idx, 1);
+      return res.json({ success: true, deleted: true });
+    }
     return res.status(500).json({ success: false, message: 'Error eliminando curso.', error: err.message });
   }
 }
@@ -368,6 +387,19 @@ async function createModule(req, res) {
     await logAdminAudit(req, 'LMS_CREATE_MODULE', 'academy_modules', mod.id, { courseId, title: mod.title });
     return res.status(201).json({ success: true, data: mod });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const mod = {
+        id: nextLmsId(lmsStore.modules),
+        courseId: Number(req.params.id),
+        title: String(req.body?.title || '').trim(),
+        description: String(req.body?.description || '').trim(),
+        durationMinutes: Number(req.body?.durationMinutes) || 15,
+        orderIndex: Number(req.body?.orderIndex) || (lmsStore.modules.filter((m) => m.courseId === Number(req.params.id)).length + 1),
+        status: req.body?.status || 'PUBLISHED'
+      };
+      lmsStore.modules.push(mod);
+      return res.status(201).json({ success: true, data: mod });
+    }
     return res.status(500).json({ success: false, message: 'Error creando módulo.', error: err.message });
   }
 }
@@ -448,6 +480,23 @@ async function createLesson(req, res) {
     await logAdminAudit(req, 'LMS_CREATE_LESSON', 'academy_lessons', lesson.id, { moduleId, contentType });
     return res.status(201).json({ success: true, data: lesson });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const lesson = {
+        id: nextLmsId(lmsStore.lessons),
+        moduleId: Number(req.params.id),
+        title: String(req.body?.title || '').trim(),
+        description: String(req.body?.description || ''),
+        contentType: req.body?.contentType || 'TEXT',
+        contentHtml: sanitizeLessonHtml(req.body?.contentHtml || `<p>${req.body?.title || ''}</p>`),
+        videoUrl: req.body?.videoUrl || null,
+        durationMinutes: Number(req.body?.durationMinutes) || 10,
+        orderIndex: lmsStore.lessons.filter((l) => l.moduleId === Number(req.params.id)).length + 1,
+        status: 'PUBLISHED',
+        isRequired: true
+      };
+      lmsStore.lessons.push(lesson);
+      return res.status(201).json({ success: true, data: lesson });
+    }
     return res.status(500).json({ success: false, message: 'Error creando lección.', error: err.message });
   }
 }
@@ -562,7 +611,28 @@ async function createAssessment(req, res) {
     });
     return res.status(201).json({ success: true, data: full });
   } catch (err) {
-    await tx.rollback();
+    await tx.rollback().catch(() => {});
+    if (isDbUnavailableError(err)) {
+      const assessment = {
+        id: nextLmsId(lmsStore.assessments),
+        courseId: Number(req.body?.courseId),
+        isFinalExam: false,
+        title: String(req.body?.title || '').trim(),
+        passingScore: Number(req.body?.passingScore) || 80,
+        maxAttempts: Number(req.body?.maxAttempts) || 3,
+        status: 'PUBLISHED',
+        questions: (req.body?.questions || []).map((q, qi) => ({
+          id: Date.now() + qi,
+          questionText: q.questionText,
+          questionType: q.questionType || 'SINGLE_CHOICE',
+          points: Number(q.points) || 100,
+          explanation: q.explanation || '',
+          options: (q.options || []).map((o, oi) => ({ id: Date.now() + qi * 10 + oi + 1, optionText: o.optionText, isCorrect: Boolean(o.isCorrect), orderIndex: oi + 1 }))
+        }))
+      };
+      lmsStore.assessments.push(assessment);
+      return res.status(201).json({ success: true, data: assessment });
+    }
     return res.status(500).json({ success: false, message: 'Error creando evaluación.', error: err.message });
   }
 }

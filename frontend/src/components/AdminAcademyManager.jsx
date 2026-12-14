@@ -595,7 +595,28 @@ export default function AdminAcademyManager() {
                   <span className="text-[10px] font-mono uppercase text-primary">Constructor de cursos · {selectedCourse.status}</span>
                   <h2 className="text-lg font-semibold text-text-main">{selectedCourse.title}</h2>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch(`/api/admin/academy/courses/${selectedCourse.id}`, {
+                        method: 'PATCH',
+                        headers: authHeaders(),
+                        body: JSON.stringify({
+                          title: selectedCourse.title,
+                          shortDescription: selectedCourse.shortDescription,
+                          status: selectedCourse.status,
+                        }),
+                      });
+                      if (res.ok) {
+                        notify('Curso guardado correctamente.');
+                        await loadAll();
+                      }
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-medium"
+                  >
+                    Guardar curso
+                  </button>
                   <button
                     type="button"
                     onClick={() => setPreviewMode((v) => !v)}
