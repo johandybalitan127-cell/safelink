@@ -56,6 +56,7 @@ export default function AdminAcademyManager() {
 
   // Formulario nuevo curso
   const [showNewCourse, setShowNewCourse] = useState(false);
+  const [savingCourse, setSavingCourse] = useState(false);
   const [courseForm, setCourseForm] = useState({
     title: '',
     shortDescription: '',
@@ -63,8 +64,9 @@ export default function AdminAcademyManager() {
     difficulty: 'BASICO',
     estimatedDuration: '45 min',
     instructor: 'Equipo SafeLink AI Costa Rica',
+    status: 'PUBLISHED',
     certificateEnabled: true,
-    minPassingScore: 70,
+    minPassingScore: 80,
   });
 
   // Formularios del constructor
@@ -179,29 +181,45 @@ export default function AdminAcademyManager() {
 
   const handleCreateCourse = async (e) => {
     e.preventDefault();
-    const res = await fetch('/api/admin/academy/courses', {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(courseForm),
-    });
-    const data = await res.json();
-    if (data.success) {
-      notify('Curso creado en borrador en MySQL.');
-      setShowNewCourse(false);
-      setCourseForm({
-        title: '',
-        shortDescription: '',
-        category: 'Prevención Digital',
-        difficulty: 'BASICO',
-        estimatedDuration: '45 min',
-        instructor: 'Equipo SafeLink AI Costa Rica',
-        certificateEnabled: true,
-        minPassingScore: 70,
+    if (!courseForm.title.trim() || !courseForm.shortDescription.trim()) {
+      notify('Completa el nombre del curso y la descripción corta.');
+      return;
+    }
+    setSavingCourse(true);
+    try {
+      const res = await fetch('/api/admin/academy/courses', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(courseForm),
       });
-      await loadAll();
-      await openBuilder(data.data.id);
-    } else {
-      notify(data.message || 'Error creando curso.');
+      if (res.status === 401) {
+        notify('Tu sesión expiró. Cierra sesión y vuelve a ingresar como administrador.');
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        notify('Curso guardado correctamente.');
+        setShowNewCourse(false);
+        setCourseForm({
+          title: '',
+          shortDescription: '',
+          category: 'Prevención Digital',
+          difficulty: 'BASICO',
+          estimatedDuration: '45 min',
+          instructor: 'Equipo SafeLink AI Costa Rica',
+          status: 'PUBLISHED',
+          certificateEnabled: true,
+          minPassingScore: 80,
+        });
+        await loadAll();
+        await openBuilder(data.data.id);
+      } else {
+        notify(data.message || `No se pudo guardar el curso (HTTP ${res.status}).`);
+      }
+    } catch (err) {
+      notify(`Error de conexión al guardar el curso: ${err.message}`);
+    } finally {
+      setSavingCourse(false);
     }
   };
 
@@ -556,13 +574,21 @@ export default function AdminAcademyManager() {
                   onChange={(e) => setCourseForm({ ...courseForm, estimatedDuration: e.target.value })}
                   className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main"
                 />
+                <select
+                  value={courseForm.status}
+                  onChange={(e) => setCourseForm({ ...courseForm, status: e.target.value })}
+                  className="md:col-span-2 bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main"
+                >
+                  <option value="PUBLISHED">Publicado (visible inmediatamente para estudiantes)</option>
+                  <option value="DRAFT">Borrador (solo administrador)</option>
+                </select>
               </div>
               <div className="flex items-center justify-end gap-2">
                 <button type="button" onClick={() => setShowNewCourse(false)} className="px-3.5 py-2 rounded-xl border border-border-card text-xs text-text-muted">
                   Cancelar
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-medium">
-                  Guardar borrador y abrir constructor
+                <button type="submit" disabled={savingCourse} className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-medium disabled:opacity-60">
+                  {savingCourse ? 'Guardando curso...' : 'Guardar curso y abrir constructor'}
                 </button>
               </div>
             </form>
@@ -656,18 +682,29 @@ export default function AdminAcademyManager() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const res = await fetch(`/api/admin/academy/courses/${selectedCourse.id}`, {
-                        method: 'PATCH',
-                        headers: authHeaders(),
-                        body: JSON.stringify({
-                          title: selectedCourse.title,
-                          shortDescription: selectedCourse.shortDescription,
-                          status: selectedCourse.status,
-                        }),
-                      });
-                      if (res.ok) {
-                        notify('Curso guardado correctamente.');
-                        await loadAll();
+                      try {
+                        const res = await fetch(`/api/admin/academy/courses/${selectedCourse.id}`, {
+                          method: 'PATCH',
+                          headers: authHeaders(),
+                          body: JSON.stringify({
+                            title: selectedCourse.title,
+                            shortDescription: selectedCourse.shortDescription,
+                            status: selectedCourse.status,
+                          }),
+                        });
+                        if (res.status === 401) {
+                          notify('Tu sesión expiró. Cierra sesión y vuelve a ingresar como administrador.');
+                          return;
+                        }
+                        if (res.ok) {
+                          notify('Curso guardado correctamente.');
+                          await loadAll();
+                        } else {
+                          const errData = await res.json().catch(() => ({}));
+                          notify(errData.message || `No se pudo guardar el curso (HTTP ${res.status}).`);
+                        }
+                      } catch (err) {
+                        notify(`Error de conexión al guardar el curso: ${err.message}`);
                       }
                     }}
                     className="px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-medium"

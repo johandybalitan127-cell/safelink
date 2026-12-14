@@ -6,7 +6,7 @@ const { store } = require('../services/demoStore');
 const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production'
   ? (() => { throw new Error('JWT_SECRET debe estar configurado en producción.'); })()
   : 'safelink_cr_dev_jwt_secret_2026!');
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '30m';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '12h';
 
 // Generador de tokens con identificador único JTI y expiración de 30 minutos
 function generateToken(payload) {
