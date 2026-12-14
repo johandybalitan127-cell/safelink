@@ -119,11 +119,12 @@ export default function AdminAcademyManager() {
   const [aiQuizLoading, setAiQuizLoading] = useState(false);
   const [aiOptionLoadingIdx, setAiOptionLoadingIdx] = useState(null);
 
-  // Chat Box interactivo con el Agente IA del Constructor de Cursos
+  // Chat Box interactivo compacto del Constructor de Cursos
+  const [aiChatOpen, setAiChatOpen] = useState(true);
   const [aiChatMessages, setAiChatMessages] = useState([
     {
       role: 'assistant',
-      text: '¡Hola! Soy tu Agente IA de Academia Segura. Pídeme por chat:\n• "Créame un curso completo sobre estafas con SINPE Móvil con 2 módulos y 6 preguntas"\n• "Créame un módulo sobre phishing por WhatsApp con 6 preguntas"\n• "Agrega 6 preguntas sobre seguridad bancaria al quiz"\n• "Escribe las 4 opciones para la pregunta: ¿Qué es el phishing?"',
+      text: 'Hola, soy tu asistente de cursos. Pídeme crear un curso completo, agregar un módulo, generar 5+ preguntas o redactar las 4 opciones de una pregunta.',
       badge: 'Listo',
     },
   ]);
@@ -785,85 +786,93 @@ export default function AdminAcademyManager() {
       {/* TAB 1: CURSOS */}
       {tab === 'courses' && (
         <div className="space-y-4">
-          {/* CHAT BOX DEL AGENTE IA VISIBLE DIRECTAMENTE EN CURSOS */}
-          <div className="rounded-2xl bg-gradient-to-br from-primary/15 via-bg-card to-bg-card border border-primary/45 overflow-hidden shadow-lg">
-            <div className="px-4 py-3 border-b border-primary/25 flex items-center justify-between gap-2 bg-primary/10">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-primary" />
-                <div>
-                  <h2 className="text-xs sm:text-sm font-semibold text-text-main">
-                    Chat Agente IA · Crear Cursos, Módulos y Quizzes Automáticamente
-                  </h2>
-                  <p className="text-[11px] text-text-muted">
-                    Escríbele al agente para crear cursos completos, módulos con 5+ preguntas o redactar opciones de respuesta.
-                  </p>
-                </div>
+          {/* CHAT BOX COMPACTO Y PLEGABLE */}
+          <div className="max-w-xl rounded-2xl bg-bg-card border border-primary/35 overflow-hidden shadow-md">
+            <div className="px-3.5 py-2.5 border-b border-border-card flex items-center justify-between gap-2 bg-primary/10">
+              <div className="flex items-center gap-2 min-w-0">
+                <MessageSquare className="w-4 h-4 text-primary shrink-0" />
+                <h2 className="text-xs font-semibold text-text-main truncate">
+                  Asistente de Cursos y Módulos
+                </h2>
               </div>
-              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-primary/20 text-primary shrink-0">
-                DeepSeek AI
-              </span>
-            </div>
-
-            <div className="p-3.5 space-y-2.5 max-h-56 overflow-y-auto bg-bg-main/40">
-              {aiChatMessages.map((m, idx) => (
-                <div key={idx} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div
-                    className={`max-w-[92%] rounded-2xl px-3.5 py-2 text-xs whitespace-pre-line ${
-                      m.role === 'user'
-                        ? 'bg-primary text-white rounded-br-sm'
-                        : 'bg-bg-card border border-border-card text-text-main rounded-bl-sm'
-                    }`}
-                  >
-                    {m.text}
-                    {m.badge && m.role === 'assistant' && (
-                      <span className="mt-1.5 inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary">
-                        {m.badge}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {aiChatLoading && (
-                <div className="text-[11px] font-mono text-primary animate-pulse px-2">
-                  Agente IA creando contenido automáticamente...
-                </div>
-              )}
-            </div>
-
-            <div className="px-3.5 pt-2 flex flex-wrap gap-1.5">
-              {[
-                'Créame un curso completo sobre estafas con SINPE Móvil con 2 módulos y 5 preguntas',
-                'Créame un módulo sobre phishing en WhatsApp con 6 preguntas',
-                'Agrega 6 preguntas sobre seguridad bancaria al quiz',
-              ].map((chip) => (
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                  DeepSeek
+                </span>
                 <button
-                  key={chip}
                   type="button"
-                  disabled={aiChatLoading}
-                  onClick={() => handleSendAiChat(null, chip)}
-                  className="text-[10px] px-2.5 py-1 rounded-full bg-bg-card border border-border-card text-text-muted hover:text-primary hover:border-primary/40 transition disabled:opacity-50"
+                  onClick={() => setAiChatOpen((v) => !v)}
+                  className="text-[10px] px-2 py-0.5 rounded-lg border border-border-card text-text-muted hover:text-text-main"
                 >
-                  {chip}
+                  {aiChatOpen ? 'Ocultar' : 'Abrir chat'}
                 </button>
-              ))}
+              </div>
             </div>
 
-            <form onSubmit={handleSendAiChat} className="p-3.5 flex items-center gap-2">
-              <input
-                type="text"
-                value={aiChatInput}
-                onChange={(e) => setAiChatInput(e.target.value)}
-                placeholder="Ej. Créame un curso sobre estafas en redes sociales con 2 módulos y 6 preguntas..."
-                className="flex-1 bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main focus:outline-none focus:border-primary"
-              />
-              <button
-                type="submit"
-                disabled={aiChatLoading || !aiChatInput.trim()}
-                className="px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <Send className="w-3.5 h-3.5" /> Enviar
-              </button>
-            </form>
+            {aiChatOpen && (
+              <>
+                <div className="p-2.5 space-y-2 max-h-36 overflow-y-auto bg-bg-main/40">
+                  {aiChatMessages.map((m, idx) => (
+                    <div key={idx} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                      <div
+                        className={`max-w-[88%] rounded-xl px-3 py-1.5 text-[11px] leading-relaxed whitespace-pre-line ${
+                          m.role === 'user'
+                            ? 'bg-primary text-white rounded-br-sm'
+                            : 'bg-bg-card border border-border-card text-text-main rounded-bl-sm'
+                        }`}
+                      >
+                        <p>{m.text}</p>
+                        {m.badge && m.role === 'assistant' && (
+                          <span className="mt-1 inline-block text-[9px] font-mono px-1.5 py-0.5 rounded bg-primary/15 text-primary">
+                            {m.badge}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {aiChatLoading && (
+                    <div className="text-[10px] font-mono text-primary animate-pulse px-1">
+                      Procesando solicitud...
+                    </div>
+                  )}
+                </div>
+
+                <div className="px-2.5 pt-2 flex flex-wrap gap-1">
+                  {[
+                    { label: '+ Curso SINPE (5 preg.)', prompt: 'Créame un curso completo sobre estafas con SINPE Móvil con 2 módulos y 5 preguntas' },
+                    { label: '+ Módulo WhatsApp (6 preg.)', prompt: 'Créame un módulo sobre phishing en WhatsApp con 6 preguntas' },
+                    { label: '+ 6 preguntas banco', prompt: 'Agrega 6 preguntas sobre seguridad bancaria al quiz' },
+                  ].map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      disabled={aiChatLoading}
+                      onClick={() => handleSendAiChat(null, chip.prompt)}
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-bg-main border border-border-card text-text-muted hover:text-primary hover:border-primary/40 transition disabled:opacity-50"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+
+                <form onSubmit={handleSendAiChat} className="p-2.5 flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={aiChatInput}
+                    onChange={(e) => setAiChatInput(e.target.value)}
+                    placeholder="Pide un curso, módulo o 5+ preguntas..."
+                    className="flex-1 bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main focus:outline-none focus:border-primary"
+                  />
+                  <button
+                    type="submit"
+                    disabled={aiChatLoading || !aiChatInput.trim()}
+                    className="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <Send className="w-3 h-3" />
+                  </button>
+                </form>
+              </>
+            )}
           </div>
 
           {showNewCourse && (
@@ -1141,85 +1150,88 @@ export default function AdminAcademyManager() {
                     )}
                   </div>
 
-                  {/* Formularios rápidos + Chat Box del Agente IA para crear módulos, lecciones y quizzes */}
+                  {/* Formularios rápidos + Chat Box compacto del Constructor */}
                   <div className="lg:col-span-5 space-y-4">
-                    {/* CHAT BOX INTERACTIVO DEL AGENTE IA */}
-                    <div className="rounded-2xl bg-gradient-to-br from-primary/15 via-bg-card to-bg-card border border-primary/45 overflow-hidden shadow-lg">
-                      <div className="px-4 py-3 border-b border-primary/25 flex items-center justify-between gap-2 bg-primary/10">
-                        <div className="flex items-center gap-2">
-                          <MessageSquare className="w-4 h-4 text-primary" />
-                          <div>
-                            <h3 className="text-xs font-semibold text-text-main">Chat Agente IA · Constructor de Cursos</h3>
-                            <p className="text-[10px] text-text-muted">Crea módulos, +5 preguntas y opciones de respuesta chateando</p>
-                          </div>
+                    {/* CHAT BOX COMPACTO Y PLEGABLE */}
+                    <div className="rounded-2xl bg-bg-card border border-primary/35 overflow-hidden shadow-md">
+                      <div className="px-3.5 py-2.5 border-b border-border-card flex items-center justify-between gap-2 bg-primary/10">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <MessageSquare className="w-4 h-4 text-primary shrink-0" />
+                          <h3 className="text-xs font-semibold text-text-main truncate">Asistente del Constructor</h3>
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/20 text-primary">DeepSeek AI</span>
-                      </div>
-
-                      <div className="p-3 space-y-2.5 max-h-64 overflow-y-auto bg-bg-main/40">
-                        {aiChatMessages.map((m, idx) => (
-                          <div
-                            key={idx}
-                            className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
-                          >
-                            <div
-                              className={`max-w-[92%] rounded-2xl px-3 py-2 text-xs whitespace-pre-line ${
-                                m.role === 'user'
-                                  ? 'bg-primary text-white rounded-br-sm'
-                                  : 'bg-bg-card border border-border-card text-text-main rounded-bl-sm'
-                              }`}
-                            >
-                              {m.text}
-                              {m.badge && m.role === 'assistant' && (
-                                <span className="mt-1.5 inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary">
-                                  {m.badge}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                        {aiChatLoading && (
-                          <div className="text-[11px] font-mono text-primary animate-pulse px-2">
-                            Agente IA escribiendo y aplicando cambios...
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Sugerencias rápidas de 1 clic */}
-                      <div className="px-3 pt-2 flex flex-wrap gap-1.5">
-                        {[
-                          'Créame un módulo sobre estafas por WhatsApp con 6 preguntas',
-                          'Agrega 6 preguntas sobre SINPE Móvil al quiz',
-                          'Escribe las 4 opciones para la pregunta 1',
-                        ].map((chip) => (
-                          <button
-                            key={chip}
-                            type="button"
-                            disabled={aiChatLoading}
-                            onClick={() => handleSendAiChat(null, chip)}
-                            className="text-[10px] px-2.5 py-1 rounded-full bg-bg-card border border-border-card text-text-muted hover:text-primary hover:border-primary/40 transition disabled:opacity-50"
-                          >
-                            {chip}
-                          </button>
-                        ))}
-                      </div>
-
-                      <form onSubmit={handleSendAiChat} className="p-3 flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={aiChatInput}
-                          onChange={(e) => setAiChatInput(e.target.value)}
-                          placeholder="Escribe al agente IA (ej. Crea módulo o escribe opciones...)"
-                          className="flex-1 bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:border-primary"
-                        />
                         <button
-                          type="submit"
-                          disabled={aiChatLoading || !aiChatInput.trim()}
-                          className="px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                          type="button"
+                          onClick={() => setAiChatOpen((v) => !v)}
+                          className="text-[10px] px-2 py-0.5 rounded-lg border border-border-card text-text-muted hover:text-text-main shrink-0"
                         >
-                          <Send className="w-3.5 h-3.5" />
+                          {aiChatOpen ? 'Ocultar' : 'Abrir'}
                         </button>
-                      </form>
+                      </div>
+
+                      {aiChatOpen && (
+                        <>
+                          <div className="p-2.5 space-y-2 max-h-40 overflow-y-auto bg-bg-main/40">
+                            {aiChatMessages.map((m, idx) => (
+                              <div key={idx} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                                <div
+                                  className={`max-w-[90%] rounded-xl px-3 py-1.5 text-[11px] leading-relaxed whitespace-pre-line ${
+                                    m.role === 'user'
+                                      ? 'bg-primary text-white rounded-br-sm'
+                                      : 'bg-bg-card border border-border-card text-text-main rounded-bl-sm'
+                                  }`}
+                                >
+                                  <p>{m.text}</p>
+                                  {m.badge && m.role === 'assistant' && (
+                                    <span className="mt-1 inline-block text-[9px] font-mono px-1.5 py-0.5 rounded bg-primary/15 text-primary">
+                                      {m.badge}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                            {aiChatLoading && (
+                              <div className="text-[10px] font-mono text-primary animate-pulse px-1">
+                                Procesando solicitud...
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="px-2.5 pt-2 flex flex-wrap gap-1">
+                            {[
+                              { label: '+ Módulo (6 preg.)', prompt: 'Créame un módulo sobre estafas por WhatsApp con 6 preguntas' },
+                              { label: '+ 6 preguntas SINPE', prompt: 'Agrega 6 preguntas sobre SINPE Móvil al quiz' },
+                              { label: 'Opciones preg. 1', prompt: 'Escribe las 4 opciones para la pregunta 1' },
+                            ].map((chip) => (
+                              <button
+                                key={chip.label}
+                                type="button"
+                                disabled={aiChatLoading}
+                                onClick={() => handleSendAiChat(null, chip.prompt)}
+                                className="text-[10px] px-2 py-0.5 rounded-full bg-bg-main border border-border-card text-text-muted hover:text-primary hover:border-primary/40 transition disabled:opacity-50"
+                              >
+                                {chip.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <form onSubmit={handleSendAiChat} className="p-2.5 flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={aiChatInput}
+                              onChange={(e) => setAiChatInput(e.target.value)}
+                              placeholder="Pide módulo, preguntas u opciones..."
+                              className="flex-1 bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main focus:outline-none focus:border-primary"
+                            />
+                            <button
+                              type="submit"
+                              disabled={aiChatLoading || !aiChatInput.trim()}
+                              className="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                            >
+                              <Send className="w-3 h-3" />
+                            </button>
+                          </form>
+                        </>
+                      )}
                     </div>
 
                     {/* AGENTE IA CREADOR AUTOMÁTICO DE MÓDULOS Y QUIZZES */}
