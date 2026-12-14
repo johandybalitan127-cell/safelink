@@ -18,7 +18,7 @@ import VerifyCertificatePage from './components/VerifyCertificatePage';
 const LandingPage = lazy(() => import('./components/landing/LandingPage'));
 
 export default function App() {
-  const { user, login, logout, updateUser } = useAuth();
+  const { user, login, logout, setSession, updateUser } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const chatEndRef = useRef(null);
 
@@ -94,8 +94,8 @@ export default function App() {
   }, [user, activeScreen]);
 
   // Estados de inputs
-  const [loginEmail, setLoginEmail] = useState('admin@safelink.cr');
-  const [loginPass, setLoginPass] = useState('SafeLink2026!');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPass, setLoginPass] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authMsg, setAuthMsg] = useState({ text: '', isError: false });
 
@@ -766,8 +766,14 @@ export default function App() {
         setRegPhone('');
         setRegPass('');
         setLoginEmail(data.user?.email || '');
-        setAuthMsg({ text: 'Cuenta creada exitosamente. Ya puede iniciar sesión.', isError: false });
-        setActiveScreen('01 Login');
+        setLoginPass('');
+        if (data.token && data.user) {
+          setSession(data.user, data.token);
+          setActiveScreen(getDashboardForRole(data.user.role));
+        } else {
+          setAuthMsg({ text: 'Cuenta creada exitosamente. Ingresa tu contraseña para iniciar sesión.', isError: false });
+          setActiveScreen('01 Login');
+        }
       } else {
         setRegMsg({ text: data.message || 'No se pudo completar el registro.', isError: true });
       }
