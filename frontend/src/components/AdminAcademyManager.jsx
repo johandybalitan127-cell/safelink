@@ -17,6 +17,7 @@ import {
   ChevronRight,
   FileQuestion,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 
 function authHeaders(json = true) {
@@ -81,18 +82,39 @@ export default function AdminAcademyManager() {
   });
   const [uploadingVideo, setUploadingVideo] = useState(false);
 
-  // Formulario evaluación rápida / quiz por módulo
+  // Agente IA creador automático de módulos y quizzes (DeepSeek)
+  const [aiModForm, setAiModForm] = useState({
+    topic: '',
+    instructions: '',
+    lessonsCount: 2,
+    questionsCount: 5,
+  });
+  const [aiModLoading, setAiModLoading] = useState(false);
+
+  const emptyQuestion = () => ({
+    questionText: '',
+    options: ['', '', '', ''],
+    correctIdx: 0,
+    explanation: '',
+  });
+
+  // Formulario evaluación / quiz multi-pregunta (permite 5, 6, 10+ preguntas)
   const [assessForm, setAssessForm] = useState({
     moduleId: '',
     title: '',
     passingScore: 80,
-    questionText: '',
-    opt1: '',
-    opt2: '',
-    opt3: '',
-    correctIdx: 0,
-    explanation: '',
   });
+  const [quizQuestions, setQuizQuestions] = useState([
+    emptyQuestion(),
+    emptyQuestion(),
+    emptyQuestion(),
+    emptyQuestion(),
+    emptyQuestion(),
+  ]);
+  const [aiQuizPrompt, setAiQuizPrompt] = useState('');
+  const [aiQuizCount, setAiQuizCount] = useState(5);
+  const [aiQuizLoading, setAiQuizLoading] = useState(false);
+  const [aiOptionLoadingIdx, setAiOptionLoadingIdx] = useState(null);
 
   const notify = (msg) => {
     setToast(msg);
@@ -332,12 +354,140 @@ export default function AdminAcademyManager() {
     }
   };
 
+  const handleAiGenerateModule = async (e) => {
+    e.preventDefault();
+    if (!selectedCourse || !aiModForm.topic.trim()) {
+      notify('Escribe el tema del módulo para que el agente IA lo genere.');
+      return;
+    }
+    setAiModLoading(true);
+    try {
+      const res = await fetch(`/api/admin/academy/courses/${selectedCourse.id}/ai-generate-module`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(aiModForm),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        notify(data.message || 'Módulo, lecciones y quiz creados automáticamente con IA.');
+        setAiModForm((prev) => ({ ...prev, topic: '', instructions: '' }));
+        await openBuilder(selectedCourse.id);
+        await loadAll();
+      } else {
+        notify(data.message || `No se pudo generar el módulo con IA (HTTP ${res.status}).`);
+      }
+    } catch (err) {
+      notify(`Error conectando con el agente IA: ${err.message}`);
+    } finally {
+      setAiModLoading(false);
+    }
+  };
+
+  const handleAiGenerateQuizQuestions = async () => {
+    if (!selectedCourse) return;
+    const modTitle = (selectedCourse.modules || []).find((m) => String(m.id) === String(assessForm.moduleId))?.title || '';
+    const topicToUse = aiQuizPrompt.trim() || assessForm.title.trim() || modTitle || selectedCourse.title;
+    setAiQuizLoading(true);
+    try {
+      const res = await fetch('/api/admin/academy/ai-generate-questions', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          courseTitle: selectedCourse.title,
+          topic: topicToUse,
+          instructions: aiQuizPrompt.trim(),
+          count: Number(aiQuizCount) || 5,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && Array.isArray(data.data?.questions) && data.data.questions.length > 0) {
+        setQuizQuestions(data.data.questions);
+        if (!assessForm.title.trim()) {
+          setAssessForm((prev) => ({ ...prev, title: `Quiz: ${modTitle || topicToUse}` }));
+        }
+        notify(`Agente IA generó ${data.data.questions.length} preguntas con sus 4 opciones.`);
+      } else {
+        notify(data.message || 'No se pudieron generar las preguntas con IA.');
+      }
+    } catch (err) {
+      notify(`Error conectando con el agente IA: ${err.message}`);
+    } finally {
+      setAiQuizLoading(false);
+    }
+  };
+
+  const handleAiWriteOptionsForQuestion = async (qIdx) => {
+    const q = quizQuestions[qIdx];
+    if (!q?.questionText?.trim()) {
+      notify('Primero escribe el texto de la pregunta para que la IA redacte las opciones.');
+      return;
+    }
+    setAiOptionLoadingIdx(qIdx);
+    try {
+      const res = await fetch('/api/admin/academy/ai-generate-questions', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          courseTitle: selectedCourse?.title || 'Academia Segura SafeLink AI',
+          questionText: q.questionText.trim(),
+          instructions: aiQuizPrompt.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const generated = data.data?.questions?.[0];
+      if (res.ok && data.success && generated) {
+        setQuizQuestions((prev) =>
+          prev.map((item, idx) =>
+            idx === qIdx
+              ? {
+                  ...item,
+                  options: generated.options.slice(0, 4),
+                  correctIdx: generated.correctIdx,
+                  explanation: generated.explanation || item.explanation,
+                }
+              : item
+          )
+        );
+        notify(`Opciones de la pregunta ${qIdx + 1} redactadas automáticamente por el agente IA.`);
+      } else {
+        notify(data.message || 'No se pudieron redactar las opciones con IA.');
+      }
+    } catch (err) {
+      notify(`Error conectando con el agente IA: ${err.message}`);
+    } finally {
+      setAiOptionLoadingIdx(null);
+    }
+  };
+
   const handleAddAssessment = async (e) => {
     e.preventDefault();
     if (!selectedCourse) return;
-    const options = [assessForm.opt1, assessForm.opt2, assessForm.opt3]
-      .filter((t) => t.trim())
-      .map((text, idx) => ({ optionText: text.trim(), isCorrect: idx === Number(assessForm.correctIdx) }));
+
+    const preparedQuestions = quizQuestions
+      .filter((q) => q.questionText.trim())
+      .map((q) => {
+        const cleanOpts = (q.options || [])
+          .map((text, idx) => ({ text: text.trim(), origIdx: idx }))
+          .filter((o) => o.text);
+        return {
+          questionText: q.questionText.trim(),
+          questionType: 'SINGLE_CHOICE',
+          explanation: q.explanation || '',
+          options: cleanOpts.map((o) => ({
+            optionText: o.text,
+            isCorrect: o.origIdx === Number(q.correctIdx),
+          })),
+        };
+      })
+      .filter((q) => q.options.length >= 2);
+
+    if (preparedQuestions.length === 0) {
+      notify('Agrega al menos una pregunta con mínimo 2 opciones de respuesta.');
+      return;
+    }
+
+    const ptsPerQ = Math.round(100 / preparedQuestions.length);
+    const questionsPayload = preparedQuestions.map((q) => ({ ...q, points: ptsPerQ }));
 
     const res = await fetch('/api/admin/academy/assessments', {
       method: 'POST',
@@ -347,20 +497,13 @@ export default function AdminAcademyManager() {
         moduleId: assessForm.moduleId ? Number(assessForm.moduleId) : null,
         title: assessForm.title,
         passingScore: Number(assessForm.passingScore) || 80,
-        questions: [
-          {
-            questionText: assessForm.questionText,
-            questionType: 'SINGLE_CHOICE',
-            points: 100,
-            explanation: assessForm.explanation,
-            options,
-          },
-        ],
+        questions: questionsPayload,
       }),
     });
     if (res.ok) {
-      notify('Quiz / evaluación guardada correctamente.');
-      setAssessForm({ moduleId: assessForm.moduleId, title: '', passingScore: 80, questionText: '', opt1: '', opt2: '', opt3: '', correctIdx: 0, explanation: '' });
+      notify(`Quiz guardado correctamente con ${questionsPayload.length} preguntas.`);
+      setAssessForm({ moduleId: assessForm.moduleId, title: '', passingScore: 80 });
+      setQuizQuestions([emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion(), emptyQuestion()]);
       await openBuilder(selectedCourse.id);
     } else {
       const errData = await res.json().catch(() => ({}));
@@ -809,8 +952,64 @@ export default function AdminAcademyManager() {
                     )}
                   </div>
 
-                  {/* Formularios rápidos para agregar módulo, lección/video y evaluación */}
+                  {/* Formularios rápidos + Agente IA para crear módulos, lecciones y quizzes */}
                   <div className="lg:col-span-5 space-y-4">
+                    {/* AGENTE IA CREADOR AUTOMÁTICO DE MÓDULOS Y QUIZZES */}
+                    <form onSubmit={handleAiGenerateModule} className="p-4 rounded-2xl bg-gradient-to-br from-primary/15 via-bg-card to-bg-card border border-primary/40 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-xs font-semibold text-text-main flex items-center gap-1.5">
+                          <Sparkles className="w-4 h-4 text-primary" /> Agente IA · Crear módulo automático
+                        </h3>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/15 text-primary">DeepSeek AI</span>
+                      </div>
+                      <p className="text-[11px] text-text-muted">
+                        Escribe el tema y el agente creará automáticamente el módulo, sus lecciones educativas y un quiz completo con 5 o más preguntas.
+                      </p>
+                      <input
+                        required
+                        placeholder="Ej. Estafas con SINPE Móvil y comprobantes falsos en comercios"
+                        value={aiModForm.topic}
+                        onChange={(e) => setAiModForm({ ...aiModForm, topic: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      />
+                      <input
+                        placeholder="Instrucciones extra para el agente (opcional)"
+                        value={aiModForm.instructions}
+                        onChange={(e) => setAiModForm({ ...aiModForm, instructions: e.target.value })}
+                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={aiModForm.lessonsCount}
+                          onChange={(e) => setAiModForm({ ...aiModForm, lessonsCount: Number(e.target.value) })}
+                          className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                        >
+                          <option value={1}>1 lección</option>
+                          <option value={2}>2 lecciones</option>
+                          <option value={3}>3 lecciones</option>
+                          <option value={4}>4 lecciones</option>
+                        </select>
+                        <select
+                          value={aiModForm.questionsCount}
+                          onChange={(e) => setAiModForm({ ...aiModForm, questionsCount: Number(e.target.value) })}
+                          className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
+                        >
+                          <option value={5}>Quiz de 5 preguntas</option>
+                          <option value={6}>Quiz de 6 preguntas</option>
+                          <option value={8}>Quiz de 8 preguntas</option>
+                          <option value={10}>Quiz de 10 preguntas</option>
+                        </select>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={aiModLoading}
+                        className="w-full py-2.5 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        {aiModLoading ? 'Generando módulo con IA...' : 'Generar y guardar módulo con IA'}
+                      </button>
+                    </form>
+
                     <form onSubmit={handleAddModule} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2.5">
                       <h3 className="text-xs font-semibold text-text-main">1. Agregar módulo</h3>
                       <input
@@ -883,8 +1082,11 @@ export default function AdminAcademyManager() {
                       </button>
                     </form>
 
-                    <form onSubmit={handleAddAssessment} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2.5">
-                      <h3 className="text-xs font-semibold text-text-main">3. Crear quiz del módulo o curso</h3>
+                    <form onSubmit={handleAddAssessment} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-xs font-semibold text-text-main">3. Crear quiz del módulo ({quizQuestions.length} preguntas)</h3>
+                        <span className="text-[10px] font-mono text-primary">5+ preguntas + IA</span>
+                      </div>
                       <select
                         value={assessForm.moduleId}
                         onChange={(e) => setAssessForm({ ...assessForm, moduleId: e.target.value })}
@@ -902,29 +1104,136 @@ export default function AdminAcademyManager() {
                         onChange={(e) => setAssessForm({ ...assessForm, title: e.target.value })}
                         className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
                       />
-                      <input
-                        required
-                        placeholder="Pregunta"
-                        value={assessForm.questionText}
-                        onChange={(e) => setAssessForm({ ...assessForm, questionText: e.target.value })}
-                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main"
-                      />
-                      <input required placeholder="Opción 1" value={assessForm.opt1} onChange={(e) => setAssessForm({ ...assessForm, opt1: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main" />
-                      <input required placeholder="Opción 2" value={assessForm.opt2} onChange={(e) => setAssessForm({ ...assessForm, opt2: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main" />
-                      <input placeholder="Opción 3 (opcional)" value={assessForm.opt3} onChange={(e) => setAssessForm({ ...assessForm, opt3: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main" />
-                      <select value={assessForm.correctIdx} onChange={(e) => setAssessForm({ ...assessForm, correctIdx: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main">
-                        <option value={0}>Respuesta correcta: Opción 1</option>
-                        <option value={1}>Respuesta correcta: Opción 2</option>
-                        {assessForm.opt3.trim() && <option value={2}>Respuesta correcta: Opción 3</option>}
-                      </select>
-                      <input
-                        placeholder="Explicación educativa de la respuesta (opcional)"
-                        value={assessForm.explanation}
-                        onChange={(e) => setAssessForm({ ...assessForm, explanation: e.target.value })}
-                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main"
-                      />
-                      <button type="submit" className="w-full py-2 rounded-xl bg-primary text-white text-xs font-medium">
-                        Guardar quiz
+
+                      {/* Asistente IA para generar preguntas y opciones */}
+                      <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 space-y-2">
+                        <p className="text-[11px] font-medium text-text-main flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-primary" /> Pedirle al agente IA preguntas y opciones
+                        </p>
+                        <input
+                          placeholder="Escribe al agente (ej. Crea preguntas sobre phishing bancario en Costa Rica)"
+                          value={aiQuizPrompt}
+                          onChange={(e) => setAiQuizPrompt(e.target.value)}
+                          className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-1.5 text-xs text-text-main"
+                        />
+                        <div className="flex gap-2">
+                          <select
+                            value={aiQuizCount}
+                            onChange={(e) => setAiQuizCount(Number(e.target.value))}
+                            className="bg-bg-input border border-border-card rounded-xl px-2.5 py-1.5 text-xs text-text-main"
+                          >
+                            <option value={5}>5 preguntas</option>
+                            <option value={6}>6 preguntas</option>
+                            <option value={8}>8 preguntas</option>
+                            <option value={10}>10 preguntas</option>
+                          </select>
+                          <button
+                            type="button"
+                            disabled={aiQuizLoading}
+                            onClick={handleAiGenerateQuizQuestions}
+                            className="flex-1 py-1.5 px-3 rounded-xl bg-primary text-white text-xs font-medium inline-flex items-center justify-center gap-1 disabled:opacity-60"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            {aiQuizLoading ? 'Generando...' : 'Generar preguntas con IA'}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Lista dinámica de preguntas (sin límite de 4) */}
+                      <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                        {quizQuestions.map((q, qIdx) => (
+                          <div key={qIdx} className="p-3 rounded-xl bg-bg-main border border-border-card space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-primary">Pregunta {qIdx + 1}</span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={aiOptionLoadingIdx === qIdx}
+                                  onClick={() => handleAiWriteOptionsForQuestion(qIdx)}
+                                  className="px-2 py-1 rounded-lg bg-primary/15 text-primary hover:bg-primary/25 text-[10px] font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  {aiOptionLoadingIdx === qIdx ? 'Escribiendo...' : 'IA: escribir opciones'}
+                                </button>
+                                {quizQuestions.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setQuizQuestions((prev) => prev.filter((_, i) => i !== qIdx))}
+                                    className="px-1.5 py-1 rounded-lg text-red-400 hover:bg-red-500/10 text-[10px]"
+                                  >
+                                    Quitar
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <input
+                              placeholder={`Escribe la pregunta ${qIdx + 1}...`}
+                              value={q.questionText}
+                              onChange={(e) =>
+                                setQuizQuestions((prev) =>
+                                  prev.map((item, i) => (i === qIdx ? { ...item, questionText: e.target.value } : item))
+                                )
+                              }
+                              className="w-full bg-bg-input border border-border-card rounded-lg px-2.5 py-1.5 text-xs text-text-main"
+                            />
+                            <div className="grid grid-cols-1 gap-1.5">
+                              {[0, 1, 2, 3].map((optIdx) => (
+                                <input
+                                  key={optIdx}
+                                  placeholder={`Opción ${optIdx + 1}${optIdx >= 2 ? ' (opcional)' : ''}`}
+                                  value={q.options?.[optIdx] || ''}
+                                  onChange={(e) =>
+                                    setQuizQuestions((prev) =>
+                                      prev.map((item, i) => {
+                                        if (i !== qIdx) return item;
+                                        const nextOpts = [...(item.options || ['', '', '', ''])];
+                                        nextOpts[optIdx] = e.target.value;
+                                        return { ...item, options: nextOpts };
+                                      })
+                                    )
+                                  }
+                                  className="w-full bg-bg-input border border-border-card rounded-lg px-2.5 py-1 text-xs text-text-main"
+                                />
+                              ))}
+                            </div>
+                            <select
+                              value={q.correctIdx}
+                              onChange={(e) =>
+                                setQuizQuestions((prev) =>
+                                  prev.map((item, i) => (i === qIdx ? { ...item, correctIdx: Number(e.target.value) } : item))
+                                )
+                              }
+                              className="w-full bg-bg-input border border-border-card rounded-lg px-2.5 py-1 text-xs text-text-main"
+                            >
+                              <option value={0}>Respuesta correcta: Opción 1</option>
+                              <option value={1}>Respuesta correcta: Opción 2</option>
+                              <option value={2}>Respuesta correcta: Opción 3</option>
+                              <option value={3}>Respuesta correcta: Opción 4</option>
+                            </select>
+                            <input
+                              placeholder="Explicación educativa (opcional)"
+                              value={q.explanation}
+                              onChange={(e) =>
+                                setQuizQuestions((prev) =>
+                                  prev.map((item, i) => (i === qIdx ? { ...item, explanation: e.target.value } : item))
+                                )
+                              }
+                              className="w-full bg-bg-input border border-border-card rounded-lg px-2.5 py-1 text-xs text-text-main"
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setQuizQuestions((prev) => [...prev, emptyQuestion()])}
+                        className="w-full py-2 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-medium hover:bg-primary/10 inline-flex items-center justify-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Agregar otra pregunta ({quizQuestions.length + 1})
+                      </button>
+
+                      <button type="submit" className="w-full py-2.5 rounded-xl bg-primary text-white text-xs font-medium">
+                        Guardar quiz ({quizQuestions.filter((q) => q.questionText.trim()).length} preguntas)
                       </button>
                     </form>
                   </div>

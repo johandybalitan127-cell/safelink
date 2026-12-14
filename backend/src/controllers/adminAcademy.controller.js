@@ -20,6 +20,7 @@ const {
 const { sanitizeLessonHtml, slugify } = require('../utils/htmlSanitizer');
 const { store, isDbUnavailableError } = require('../services/demoStore');
 const { lmsStore, nextLmsId, getCourseWithTree, findDemoUser } = require('../services/lmsDemoStore');
+const { generateModuleWithAI, generateQuizQuestionsWithAI } = require('../services/academyAiAgent');
 
 async function logAdminAudit(req, action, resourceType, resourceId, details = {}) {
   try {
@@ -988,6 +989,243 @@ async function gradeQuizAttempt(req, res) {
   }
 }
 
+// --- AGENTE IA CREADOR AUTOMÁTICO DE MÓDULOS, LECCIONES Y QUIZZES (DeepSeek API) ---
+async function aiGenerateModule(req, res) {
+  try {
+    const courseId = Number(req.params.id);
+    const {
+      topic,
+      instructions = '',
+      lessonsCount = 2,
+      questionsCount = 5
+    } = req.body || {};
+
+    if (!topic || !String(topic).trim()) {
+      return res.status(400).json({ success: false, message: 'Escribe el tema o indicación para que el agente IA cree el módulo.' });
+    }
+
+    let courseTitle = 'Academia Segura SafeLink AI';
+    let useDemoFallback = false;
+
+    try {
+      const course = await AcademyCourse.findByPk(courseId);
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      }
+      courseTitle = course.title;
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      useDemoFallback = true;
+      const demoCourse = lmsStore.courses.find((c) => c.id === courseId);
+      if (!demoCourse) {
+        return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      }
+      courseTitle = demoCourse.title;
+    }
+
+    const generated = await generateModuleWithAI({
+      courseTitle,
+      topic: String(topic).trim(),
+      instructions: String(instructions || '').trim(),
+      lessonsCount,
+      questionsCount
+    });
+
+    if (useDemoFallback) {
+      const modOrder = lmsStore.modules.filter((m) => m.courseId === courseId).length + 1;
+      const createdMod = {
+        id: nextLmsId(lmsStore.modules),
+        courseId,
+        title: generated.moduleTitle,
+        description: generated.moduleDescription,
+        durationMinutes: generated.durationMinutes,
+        orderIndex: modOrder,
+        status: 'PUBLISHED'
+      };
+      lmsStore.modules.push(createdMod);
+
+      const createdLessons = generated.lessons.map((l, idx) => {
+        const les = {
+          id: nextLmsId(lmsStore.lessons),
+          moduleId: createdMod.id,
+          title: l.title,
+          contentType: l.contentType || 'TEXT',
+          contentHtml: sanitizeLessonHtml(l.contentHtml),
+          durationMinutes: l.durationMinutes || 10,
+          orderIndex: idx + 1,
+          status: 'PUBLISHED',
+          isRequired: true
+        };
+        lmsStore.lessons.push(les);
+        return les;
+      });
+
+      const createdAssessment = {
+        id: nextLmsId(lmsStore.assessments),
+        courseId,
+        moduleId: createdMod.id,
+        isFinalExam: false,
+        title: generated.quizTitle,
+        passingScore: generated.passingScore || 80,
+        maxAttempts: 3,
+        timeLimitMinutes: 20,
+        status: 'PUBLISHED',
+        questions: generated.questions.map((q, qi) => {
+          const qId = Date.now() + qi * 10;
+          return {
+            id: qId,
+            questionText: q.questionText,
+            questionType: 'SINGLE_CHOICE',
+            points: Math.round(100 / Math.max(1, generated.questions.length)),
+            explanation: q.explanation,
+            options: q.options.map((optText, oi) => ({
+              id: qId * 10 + (oi + 1),
+              optionText: optText,
+              isCorrect: oi === q.correctIdx,
+              orderIndex: oi + 1
+            }))
+          };
+        })
+      };
+      lmsStore.assessments.push(createdAssessment);
+
+      return res.status(201).json({
+        success: true,
+        message: `Módulo "${createdMod.title}" creado automáticamente con ${createdLessons.length} lecciones y ${createdAssessment.questions.length} preguntas (${generated.provider}).`,
+        data: {
+          module: createdMod,
+          lessons: createdLessons,
+          assessment: createdAssessment,
+          provider: generated.provider,
+          model: generated.model
+        }
+      });
+    }
+
+    // Persistencia en MySQL
+    const existingMods = await AcademyModule.count({ where: { courseId } });
+    const createdMod = await AcademyModule.create({
+      courseId,
+      title: generated.moduleTitle,
+      slug: `${slugify(generated.moduleTitle)}-${Date.now().toString(36)}`,
+      description: generated.moduleDescription,
+      durationMinutes: generated.durationMinutes,
+      orderIndex: existingMods + 1,
+      status: 'PUBLISHED',
+      isPublished: true
+    });
+
+    const createdLessons = [];
+    for (let i = 0; i < generated.lessons.length; i++) {
+      const l = generated.lessons[i];
+      const les = await AcademyLesson.create({
+        moduleId: createdMod.id,
+        title: l.title,
+        contentType: l.contentType || 'TEXT',
+        contentHtml: sanitizeLessonHtml(l.contentHtml),
+        interactiveQuiz: [],
+        durationMinutes: l.durationMinutes || 10,
+        status: 'PUBLISHED',
+        isRequired: true,
+        orderIndex: i + 1
+      });
+      createdLessons.push(les);
+    }
+
+    const createdAssessment = await AcademyAssessment.create({
+      courseId,
+      moduleId: createdMod.id,
+      title: generated.quizTitle,
+      passingScore: generated.passingScore || 80,
+      maxAttempts: 3,
+      timeLimitMinutes: 20,
+      status: 'PUBLISHED'
+    });
+
+    const ptsPerQ = Math.round(100 / Math.max(1, generated.questions.length));
+    for (let qi = 0; qi < generated.questions.length; qi++) {
+      const q = generated.questions[qi];
+      const createdQ = await AcademyQuestion.create({
+        assessmentId: createdAssessment.id,
+        questionText: q.questionText,
+        questionType: 'SINGLE_CHOICE',
+        points: ptsPerQ,
+        explanation: q.explanation,
+        orderIndex: qi + 1
+      });
+      for (let oi = 0; oi < q.options.length; oi++) {
+        await AcademyQuestionOption.create({
+          questionId: createdQ.id,
+          optionText: q.options[oi],
+          isCorrect: oi === q.correctIdx,
+          orderIndex: oi + 1
+        });
+      }
+    }
+
+    await logAdminAudit(req, 'LMS_AI_GENERATE_MODULE', 'academy_modules', createdMod.id, {
+      courseId,
+      lessonsCount: createdLessons.length,
+      questionsCount: generated.questions.length,
+      model: generated.model
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Módulo "${createdMod.title}" creado automáticamente con ${createdLessons.length} lecciones y ${generated.questions.length} preguntas (${generated.provider}).`,
+      data: {
+        module: createdMod,
+        lessons: createdLessons,
+        assessment: createdAssessment,
+        provider: generated.provider,
+        model: generated.model
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: err.message || 'Error generando módulo con el agente de IA.'
+    });
+  }
+}
+
+async function aiGenerateQuestions(req, res) {
+  try {
+    const {
+      courseTitle = 'Academia Segura SafeLink AI',
+      topic = '',
+      questionText = '',
+      count = 5,
+      instructions = ''
+    } = req.body || {};
+
+    if (!String(questionText || '').trim() && !String(topic || '').trim() && !String(instructions || '').trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Escribe una pregunta o un tema para que el agente IA genere las opciones o preguntas.'
+      });
+    }
+
+    const result = await generateQuizQuestionsWithAI({
+      courseTitle,
+      topic,
+      questionText,
+      count,
+      instructions
+    });
+
+    return res.json({
+      success: true,
+      data: result
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: err.message || 'Error generando preguntas/opciones con el agente IA.'
+    });
+  }
+}
+
 module.exports = {
   listCourses,
   getCourseDetail,
@@ -1009,5 +1247,7 @@ module.exports = {
   listCertificates,
   revokeCertificate,
   listQuizAttempts,
-  gradeQuizAttempt
+  gradeQuizAttempt,
+  aiGenerateModule,
+  aiGenerateQuestions
 };
