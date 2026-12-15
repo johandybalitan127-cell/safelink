@@ -5,7 +5,11 @@ import {
   Image as ImageIcon, Briefcase, Headphones, GraduationCap, ChevronRight, Download,
   ArrowRight, Shield, Layers, HelpCircle, AlertOctagon, History, UserCheck,
   Smartphone, Monitor, LogOut, CheckSquare, Compass, Filter, RefreshCw,
-  Sun, Moon, Menu, X, Building2, DollarSign, Trash2, Plus, Bell, ChevronLeft, Info
+  Sun, Moon, Menu, X, Building2, DollarSign, Trash2, Plus, Bell, ChevronLeft, Info,
+  LayoutDashboard, ScanSearch, Radar, Landmark, Clock, BellRing, BookOpen,
+  PlayCircle, Flag, HeartHandshake, UserCircle2, SlidersHorizontal, FolderKanban,
+  ClipboardCheck, UserX, Fingerprint, BarChart3, Award, Globe, MessagesSquare,
+  Receipt, LifeBuoy, Lightbulb, MessageCircle
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
@@ -246,38 +250,38 @@ export default function App() {
   // Menú lateral independiente por rol (RBAC estricto: ADMIN vs USER)
   const menuItems = user?.role === 'ROLE_ADMIN'
     ? [
-        { id: '06 Dashboard administrador', label: 'Dashboard Admin', icon: Activity },
-        { id: '34 Gestión Academia LMS', label: 'Academia Segura (LMS)', icon: GraduationCap },
-        { id: '13 Reportes', label: 'Reportes de seguridad', icon: AlertTriangle },
-        { id: '11 Centro de amenazas', label: 'Gestión de amenazas', icon: ShieldAlert },
-        { id: '17 Perfil', label: 'Mi perfil admin', icon: UserCheck }
+        { id: '06 Dashboard administrador', label: 'Dashboard Admin', icon: LayoutDashboard },
+        { id: '34 Gestión Academia LMS', label: 'Academia Segura (LMS)', icon: BookOpen },
+        { id: '13 Reportes', label: 'Reportes de seguridad', icon: Flag },
+        { id: '11 Centro de amenazas', label: 'Gestión de amenazas', icon: BellRing },
+        { id: '17 Perfil', label: 'Mi perfil admin', icon: UserCircle2 }
       ]
     : [
-        { id: userDashboard, label: 'Mi dashboard', icon: Activity },
-        { id: '08 Centro de análisis', label: 'Nuevo análisis', icon: Search },
-        { id: '23 MailGuard', label: 'Agentes IA', icon: ShieldCheck },
-        { id: '31 Reputación externa', label: 'Hacienda & BCCR', icon: Building2 },
-        { id: '09 Historial', label: 'Historial de análisis', icon: History },
-        { id: '11 Centro de amenazas', label: 'Mis alertas', icon: ShieldAlert },
-        { id: '33 Academia', label: 'Academia Segura', icon: GraduationCap },
-        { id: '12 Academia digital', label: 'Información', icon: Info },
-        { id: '13 Reportes', label: 'Mis reportes', icon: AlertTriangle },
-        { id: '32 Quienes somos', label: 'Quiénes somos', icon: Shield },
-        { id: '17 Perfil', label: 'Mi cuenta', icon: UserCheck }
+        { id: userDashboard, label: 'Mi dashboard', icon: LayoutDashboard },
+        { id: '08 Centro de análisis', label: 'Nuevo análisis', icon: ScanSearch },
+        { id: '23 MailGuard', label: 'Agentes IA', icon: Radar },
+        { id: '31 Reputación externa', label: 'Hacienda & BCCR', icon: Landmark },
+        { id: '09 Historial', label: 'Historial de análisis', icon: Clock },
+        { id: '11 Centro de amenazas', label: 'Mis alertas', icon: BellRing },
+        { id: '33 Academia', label: 'Academia Segura', icon: BookOpen },
+        { id: '12 Academia digital', label: 'Información', icon: PlayCircle },
+        { id: '13 Reportes', label: 'Mis reportes', icon: Flag },
+        { id: '32 Quienes somos', label: 'Quiénes somos', icon: HeartHandshake },
+        { id: '17 Perfil', label: 'Mi cuenta', icon: UserCircle2 }
       ];
 
   // Módulos adicionales visibles SOLO según el rol autenticado (RBAC)
   const roleMenuItems = [
     ...(user?.role === 'ROLE_ADMIN'
-      ? [{ id: '14 Administración', label: 'Usuarios, Agentes y APIs', icon: Users }]
+      ? [{ id: '14 Administración', label: 'Usuarios, Agentes y APIs', icon: SlidersHorizontal }]
       : []),
     ...(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST'].includes(user?.role)
-      ? [{ id: '15 Documentos RAG', label: 'Base de conocimiento RAG', icon: Database }]
+      ? [{ id: '15 Documentos RAG', label: 'Base de conocimiento RAG', icon: FolderKanban }]
       : []),
     ...(['ROLE_ADMIN', 'ROLE_AUDITOR'].includes(user?.role)
       ? [
-          { id: '16 Gobernanza y bitácoras', label: 'Auditoría y gobernanza', icon: Layers },
-          { id: '22 Gestión de bajas', label: 'Bajas Ley 8968', icon: CheckSquare }
+          { id: '16 Gobernanza y bitácoras', label: 'Auditoría y gobernanza', icon: ClipboardCheck },
+          { id: '22 Gestión de bajas', label: 'Bajas Ley 8968', icon: UserX }
         ]
       : [])
   ];
@@ -1898,7 +1902,7 @@ export default function App() {
                       </button>
                     </div>
                     <div className="hidden sm:flex w-16 h-16 rounded-2xl bg-[#DB2777] items-center justify-center shrink-0 shadow-lg">
-                      <ShieldCheck className="w-9 h-9 text-white" />
+                      <Fingerprint className="w-9 h-9 text-white" />
                     </div>
                   </div>
 
@@ -1910,7 +1914,7 @@ export default function App() {
                         <p className="text-2xl font-bold font-mono text-text-main mt-1">{dashboardMetrics[0]?.value ?? 0}</p>
                       </div>
                       <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender">
-                        <FileText className="w-4 h-4" />
+                        <BarChart3 className="w-4 h-4" />
                       </div>
                     </div>
                     <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
@@ -1919,7 +1923,7 @@ export default function App() {
                         <p className="text-2xl font-bold font-mono text-text-main mt-1">{dashboardMetrics[1]?.value ?? 0}</p>
                       </div>
                       <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender">
-                        <AlertTriangle className="w-4 h-4" />
+                        <BellRing className="w-4 h-4" />
                       </div>
                     </div>
                     <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
@@ -1928,7 +1932,7 @@ export default function App() {
                         <p className="text-2xl font-bold font-mono text-text-main mt-1">{completedLessonIds.length}</p>
                       </div>
                       <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender">
-                        <GraduationCap className="w-4 h-4" />
+                        <Award className="w-4 h-4" />
                       </div>
                     </div>
                   </div>
@@ -1938,10 +1942,10 @@ export default function App() {
                     <h3 className="text-sm font-bold text-text-main">Herramientas de seguridad</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       {[
-                        { title: 'Verificar enlace', desc: 'Analiza una URL.', target: '24 LinkGuard', icon: LinkIcon },
-                        { title: 'Analizar mensaje', desc: 'WhatsApp y SMS.', target: '25 ScamGuard', icon: MessageSquare },
-                        { title: 'Verificar SINPE', desc: 'Revisa comprobantes.', target: '26 VisionGuard', icon: ImageIcon },
-                        { title: 'Asistente IA', desc: 'Resuelve tus dudas.', target: '28 SafeAssistant', icon: Headphones }
+                        { title: 'Verificar enlace', desc: 'Analiza una URL.', target: '24 LinkGuard', icon: Globe },
+                        { title: 'Analizar mensaje', desc: 'WhatsApp y SMS.', target: '25 ScamGuard', icon: MessagesSquare },
+                        { title: 'Verificar SINPE', desc: 'Revisa comprobantes.', target: '26 VisionGuard', icon: Receipt },
+                        { title: 'Asistente IA', desc: 'Resuelve tus dudas.', target: '28 SafeAssistant', icon: LifeBuoy }
                       ].map((card) => {
                         const CardIcon = card.icon;
                         return (
@@ -1967,7 +1971,7 @@ export default function App() {
                   {/* Consejo de seguridad del día */}
                   <div className="rounded-2xl bg-alert/10 border border-alert/25 p-4 flex items-center gap-3.5">
                     <div className="w-9 h-9 rounded-full bg-[#DB2777] text-white flex items-center justify-center shrink-0">
-                      <Shield className="w-4 h-4" />
+                      <Lightbulb className="w-4 h-4" />
                     </div>
                     <div>
                       <p className="text-xs font-bold text-text-main">Consejo de seguridad del día</p>
@@ -1993,12 +1997,12 @@ export default function App() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                       {[
-                        { title: 'Verificar enlace o mensaje', desc: 'Analiza URLs, correos o mensajes sospechosos', target: '08 Centro de análisis', icon: Search },
-                        { title: 'SafeAssistant 24/7', desc: 'Pregunta al asistente preventivo de CR', target: '28 SafeAssistant', icon: Headphones },
-                        { title: 'Hacienda & BCCR', desc: 'Consulta cédulas y tipo de cambio oficial', target: '31 Reputación externa', icon: Building2 },
-                        { title: 'Reportar estafa', desc: 'Registra incidentes y protege a la comunidad', target: '13 Reportes', icon: AlertTriangle },
-                        { title: 'Alertas activas CR', desc: 'Revisa campañas recientes de fraude', target: '11 Centro de amenazas', icon: ShieldAlert },
-                        { title: 'Información y videos', desc: 'Aprende a identificar estafas digitales', target: '12 Academia digital', icon: GraduationCap }
+                        { title: 'Verificar enlace o mensaje', desc: 'Analiza URLs, correos o mensajes sospechosos', target: '08 Centro de análisis', icon: ScanSearch },
+                        { title: 'SafeAssistant 24/7', desc: 'Pregunta al asistente preventivo de CR', target: '28 SafeAssistant', icon: LifeBuoy },
+                        { title: 'Hacienda & BCCR', desc: 'Consulta cédulas y tipo de cambio oficial', target: '31 Reputación externa', icon: Landmark },
+                        { title: 'Reportar estafa', desc: 'Registra incidentes y protege a la comunidad', target: '13 Reportes', icon: Flag },
+                        { title: 'Alertas activas CR', desc: 'Revisa campañas recientes de fraude', target: '11 Centro de amenazas', icon: BellRing },
+                        { title: 'Información y videos', desc: 'Aprende a identificar estafas digitales', target: '12 Academia digital', icon: PlayCircle }
                       ].map((card) => {
                         const CardIcon = card.icon;
                         return (
@@ -4190,7 +4194,7 @@ export default function App() {
             <div className="w-80 sm:w-96 bg-bg-card border border-primary/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[460px]">
               <div className="p-3 bg-primary text-white flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Headphones className="w-4 h-4" />
+                  <MessageCircle className="w-4 h-4" />
                   <span className="text-xs font-bold">SafeAssistant 24/7</span>
                 </div>
                 <button type="button" onClick={() => setFloatingChatOpen(false)} className="hover:opacity-80" aria-label="Cerrar asistente">
@@ -4226,7 +4230,7 @@ export default function App() {
             title="Abrir SafeAssistant"
             aria-label="Abrir SafeAssistant"
           >
-            <Headphones className="w-6 h-6" />
+            <MessageCircle className="w-6 h-6" />
           </button>
         </div>
       )}
