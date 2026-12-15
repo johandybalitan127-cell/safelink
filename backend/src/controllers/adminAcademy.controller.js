@@ -1064,31 +1064,52 @@ async function aiGenerateModule(req, res) {
     }
 
     let courseTitle = 'Academia Segura SafeLink AI';
+    let existingModules = [];
     let useDemoFallback = false;
 
     try {
-      const course = await AcademyCourse.findByPk(courseId);
+      const course = await AcademyCourse.findByPk(courseId, {
+        include: [{ model: AcademyModule, as: 'modules' }]
+      });
       if (!course) {
         return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
       }
       courseTitle = course.title;
+      existingModules = (course.modules || []).map((m) => m.title);
     } catch (dbErr) {
       if (!isDbUnavailableError(dbErr)) throw dbErr;
       useDemoFallback = true;
-      const demoCourse = lmsStore.courses.find((c) => c.id === courseId);
+      const demoCourse = getCourseWithTree(courseId);
       if (!demoCourse) {
         return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
       }
       courseTitle = demoCourse.title;
+      existingModules = (demoCourse.modules || []).map((m) => m.title);
     }
 
     const generated = await generateModuleWithAI({
       courseTitle,
       topic: String(topic).trim(),
       instructions: String(instructions || '').trim(),
+      existingModules,
       lessonsCount,
       questionsCount
     });
+
+    const normalizeKey = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/^modulo\s*\d+\s*[:.-]?\s*/i, '')
+        .trim();
+    const existingKeys = new Set(existingModules.map(normalizeKey));
+    if (existingKeys.has(normalizeKey(generated.moduleTitle))) {
+      return res.status(409).json({
+        success: false,
+        message: `El módulo "${generated.moduleTitle}" ya existe en este curso. Indica un subtema diferente para no duplicar módulos.`
+      });
+    }
 
     if (useDemoFallback) {
       const modOrder = lmsStore.modules.filter((m) => m.courseId === courseId).length + 1;
@@ -1147,6 +1168,7 @@ async function aiGenerateModule(req, res) {
         })
       };
       lmsStore.assessments.push(createdAssessment);
+      saveLmsState();
 
       return res.status(201).json({
         success: true,
@@ -1498,6 +1520,7 @@ async function aiChatBuilder(req, res) {
       for (const md of cd.modules) {
         createdMods.push(await persistModuleTree(newCourse.id, md));
       }
+      if (useDemoFallback) saveLmsState();
       created = { course: newCourse, modules: createdMods };
     } else if (ai.action === 'CREATE_MODULE' && ai.moduleData) {
       if (!courseId) {
@@ -1506,7 +1529,30 @@ async function aiChatBuilder(req, res) {
           : ((await AcademyCourse.findOne({ order: [['id', 'DESC']] }))?.id || null);
       }
       if (courseId) {
+        const normKey = (s) =>
+          String(s || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/^modulo\s*\d+\s*[:.-]?\s*/i, '')
+            .trim();
+        const currentModKeys = new Set(modules.map((m) => normKey(m.title)));
+        if (currentModKeys.has(normKey(ai.moduleData.moduleTitle))) {
+          return res.json({
+            success: true,
+            data: {
+              reply: `El módulo "${ai.moduleData.moduleTitle}" ya existe en este curso, así que no lo dupliqué. Indícame un enfoque o subtema distinto para crear el siguiente módulo.`,
+              action: 'CHAT_ONLY',
+              targetQuestionIndex: -1,
+              questions: [],
+              created: null,
+              provider: ai.provider,
+              model: ai.model
+            }
+          });
+        }
         created = await persistModuleTree(courseId, ai.moduleData);
+        if (useDemoFallback) saveLmsState();
       }
     }
 

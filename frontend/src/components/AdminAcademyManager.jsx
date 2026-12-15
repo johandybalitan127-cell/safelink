@@ -121,6 +121,7 @@ export default function AdminAcademyManager() {
 
   // Chat Box interactivo compacto del Constructor de Cursos
   const [aiChatOpen, setAiChatOpen] = useState(true);
+  const [builderTool, setBuilderTool] = useState('module'); // module | lesson | quiz | ai
   const [aiChatMessages, setAiChatMessages] = useState([
     {
       role: 'assistant',
@@ -424,6 +425,7 @@ export default function AdminAcademyManager() {
         });
         badge = `✅ +${payload.questions.length} preguntas agregadas al quiz`;
         notify(`Se agregaron ${payload.questions.length} preguntas con 4 opciones al formulario del quiz.`);
+        setBuilderTool('quiz');
       } else if (payload.action === 'WRITE_OPTIONS' && Array.isArray(payload.questions) && payload.questions.length > 0) {
         const generatedQ = payload.questions[0];
         const targetIdx = Number(payload.targetQuestionIndex);
@@ -449,6 +451,7 @@ export default function AdminAcademyManager() {
         });
         badge = '✅ 4 opciones redactadas y aplicadas';
         notify('El agente IA escribió las 4 opciones de respuesta y las aplicó al quiz.');
+        setBuilderTool('quiz');
       }
 
       setAiChatMessages((prev) => [
@@ -1194,8 +1197,32 @@ export default function AdminAcademyManager() {
                     )}
                   </div>
 
-                  {/* Formularios rápidos + Chat Box compacto del Constructor */}
-                  <div className="lg:col-span-5 space-y-4">
+                  {/* Panel derecho ordenado por pestañas (sin tener que bajar hasta abajo) */}
+                  <div className="lg:col-span-5 lg:sticky lg:top-4 self-start space-y-3">
+                    <div className="grid grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-bg-card border border-border-card">
+                      {[
+                        { id: 'module', label: '+ Módulo' },
+                        { id: 'lesson', label: '+ Lección' },
+                        { id: 'quiz', label: '+ Quiz' },
+                        { id: 'ai', label: 'Chat IA' },
+                      ].map((tool) => (
+                        <button
+                          key={tool.id}
+                          type="button"
+                          onClick={() => setBuilderTool(tool.id)}
+                          className={`py-2 px-2 rounded-xl text-[11px] font-semibold transition text-center ${
+                            builderTool === tool.id
+                              ? 'bg-primary text-white shadow-sm'
+                              : 'text-text-muted hover:text-text-main hover:bg-bg-main'
+                          }`}
+                        >
+                          {tool.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {builderTool === 'ai' && (
+                    <div className="space-y-3">
                     {/* CHAT BOX COMPACTO Y PLEGABLE */}
                     <div className="rounded-2xl bg-bg-card border border-primary/35 overflow-hidden shadow-md">
                       <div className="px-3.5 py-2.5 border-b border-border-card flex items-center justify-between gap-2 bg-primary/10">
@@ -1333,7 +1360,10 @@ export default function AdminAcademyManager() {
                         {aiModLoading ? 'Generando módulo con IA...' : 'Generar y guardar módulo con IA'}
                       </button>
                     </form>
+                    </div>
+                    )}
 
+                    {builderTool === 'module' && (
                     <form onSubmit={handleAddModule} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2.5">
                       <h3 className="text-xs font-semibold text-text-main">1. Agregar módulo</h3>
                       <input
@@ -1354,7 +1384,9 @@ export default function AdminAcademyManager() {
                         Guardar módulo
                       </button>
                     </form>
+                    )}
 
+                    {builderTool === 'lesson' && (
                     <form onSubmit={handleAddLesson} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-2.5">
                       <h3 className="text-xs font-semibold text-text-main">2. Agregar lección o video MP4</h3>
                       <select
@@ -1405,7 +1437,9 @@ export default function AdminAcademyManager() {
                         Guardar lección
                       </button>
                     </form>
+                    )}
 
+                    {builderTool === 'quiz' && (
                     <form onSubmit={handleAddAssessment} className="p-4 rounded-2xl bg-bg-card border border-border-card space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-xs font-semibold text-text-main">3. Crear quiz del módulo ({quizQuestions.length} preguntas)</h3>
@@ -1560,6 +1594,7 @@ export default function AdminAcademyManager() {
                         Guardar quiz ({quizQuestions.filter((q) => q.questionText.trim()).length} preguntas)
                       </button>
                     </form>
+                    )}
                   </div>
                 </div>
               )}

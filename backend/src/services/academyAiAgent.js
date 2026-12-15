@@ -94,14 +94,19 @@ async function generateModuleWithAI({
   courseTitle = 'Prevención de Estafas Digitales',
   topic,
   instructions = '',
+  existingModules = [],
   lessonsCount = 2,
   questionsCount = 5
 }) {
   const safeLessons = Math.max(1, Math.min(4, Number(lessonsCount) || 2));
   const safeQuestions = Math.max(1, Math.min(12, Number(questionsCount) || 5));
+  const existingTitles = (Array.isArray(existingModules) ? existingModules : [])
+    .map((m) => (typeof m === 'string' ? m : m?.title))
+    .filter(Boolean);
 
   const systemPrompt = [
-    'Eres SafeLink CourseBuilder AI, diseñador instruccional experto en ciberseguridad y prevención de estafas digitales en Costa Rica (SINPE Móvil, phishing bancario, ingeniería social, WhatsApp, Ley N.° 8968, OIJ 800-8000-645).',
+    'Eres SafeLink CourseBuilder AI, diseñador instruccional experto en educación digital y cursos interactivos.',
+    'REGLA CRÍTICA ANTI-DUPLICADOS: NUNCA repitas ni parafrasees un módulo que ya existe en el curso. Cada módulo nuevo debe cubrir un subtema claramente distinto y progresivo.',
     'Responde EXCLUSIVAMENTE con un objeto JSON válido sin texto adicional ni bloques markdown.',
     'Estructura exacta requerida:',
     '{',
@@ -121,10 +126,11 @@ async function generateModuleWithAI({
 
   const userPrompt = [
     `Curso: ${courseTitle}`,
-    `Tema del módulo: ${topic}`,
+    `Módulos YA EXISTENTES (PROHIBIDO repetir estos títulos o temas): ${existingTitles.length > 0 ? existingTitles.join(' | ') : 'Ninguno aún'}`,
+    `Tema solicitado para el nuevo módulo: ${topic}`,
     instructions ? `Instrucciones adicionales del administrador: ${instructions}` : '',
-    `Genera exactamente ${safeLessons} lecciones educativas en español de Costa Rica (con contenido HTML claro usando <p>, <ul>, <li>, <strong>) y un quiz con exactamente ${safeQuestions} preguntas de selección única.`,
-    'Cada pregunta debe tener exactamente 4 opciones realistas, variar la posición de correctIdx (0, 1, 2 o 3) e incluir una explicación educativa breve.'
+    `Genera exactamente ${safeLessons} lecciones educativas claras (usando <p>, <ul>, <li>, <strong>) y un quiz con exactamente ${safeQuestions} preguntas de selección única.`,
+    'Cada pregunta debe tener exactamente 4 opciones realistas, variar la posición de correctIdx (0, 1, 2 o 3) e incluir una explicación breve.'
   ].filter(Boolean).join('\n');
 
   const { parsed, model, provider } = await callDeepSeekJson(systemPrompt, userPrompt);
@@ -247,8 +253,9 @@ async function chatCourseBuilderAgent({
     '  "questions": [ { "questionText": "string", "options": ["op1","op2","op3","op4"], "correctIdx": 0, "explanation": "string" } ]',
     '}',
     'Reglas:',
-    '- Si el usuario pide crear un CURSO nuevo, usa action="CREATE_COURSE" y llena courseData con al menos 2 módulos, cada uno con al menos 2 lecciones y un quiz de 5+ preguntas.',
-    '- Si el usuario pide crear un MÓDULO, usa action="CREATE_MODULE" y llena moduleData con al menos 2 lecciones y al menos 5 preguntas (o la cantidad que pida, hasta 12).',
+    '- REGLA ANTI-DUPLICADOS OBLIGATORIA: Revisa la lista de "Módulos existentes". NUNCA repitas un título ni un tema de módulo que ya exista. En CREATE_COURSE, cada módulo dentro de courseData.modules debe tener un título y enfoque ÚNICO y progresivo (ej. Módulo 1: Fundamentos, Módulo 2: Técnicas prácticas, Módulo 3: Seguridad y casos avanzados), jamás dos módulos repetidos.',
+    '- Si el usuario pide crear un CURSO nuevo, usa action="CREATE_COURSE" y llena courseData con al menos 2 módulos DISTINTOS, cada uno con al menos 2 lecciones y un quiz de 5+ preguntas.',
+    '- Si el usuario pide crear un MÓDULO, usa action="CREATE_MODULE" y llena moduleData con un tema NUEVO que NO esté en los módulos existentes, con al menos 2 lecciones y al menos 5 preguntas (o la cantidad que pida, hasta 12).',
     '- Si el usuario pide agregar/generar preguntas, usa action="ADD_QUESTIONS" y llena "questions" con la cantidad solicitada (por defecto 5, puede ser 5, 6, 8, 10).',
     '- Si el usuario escribe una pregunta y pide las opciones de respuesta (o pide opciones para "pregunta N"), usa action="WRITE_OPTIONS", pon targetQuestionIndex (0-based; si menciona "pregunta 3" pon 2, si es pregunta nueva pon -1) y pon 1 objeto en "questions" con questionText, 4 options, correctIdx (0-3) y explanation.',
     '- Varía siempre correctIdx entre 0, 1, 2 y 3.'
@@ -299,13 +306,28 @@ async function chatCourseBuilderAgent({
     const rawMods = Array.isArray(cd.modules) && cd.modules.length > 0
       ? cd.modules
       : [parsed.moduleData || { moduleTitle: `Módulo 1: ${cd.title || 'Fundamentos'}`, moduleDescription: cd.shortDescription || 'Contenido principal.' }];
+    const seenKeys = new Set();
+    const uniqueMods = [];
+    for (let idx = 0; idx < rawMods.length && uniqueMods.length < 5; idx++) {
+      const normalized = normalizeMod(rawMods[idx], `Módulo ${idx + 1}`);
+      const key = normalized.moduleTitle
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/^modulo\s*\d+\s*[:.-]?\s*/i, '')
+        .trim();
+      if (key && !seenKeys.has(key)) {
+        seenKeys.add(key);
+        uniqueMods.push(normalized);
+      }
+    }
     courseData = {
       title: String(cd.title || 'Nuevo curso generado por IA').trim(),
-      shortDescription: String(cd.shortDescription || 'Curso de prevención de estafas digitales en Costa Rica.').trim(),
+      shortDescription: String(cd.shortDescription || 'Curso interactivo creado con SafeLink AI.').trim(),
       category: String(cd.category || 'Prevención Digital').trim(),
       difficulty: ['BASICO', 'INTERMEDIO', 'AVANZADO'].includes(cd.difficulty) ? cd.difficulty : 'BASICO',
       estimatedDuration: String(cd.estimatedDuration || '60 min').trim(),
-      modules: rawMods.slice(0, 5).map((m, idx) => normalizeMod(m, `Módulo ${idx + 1}`))
+      modules: uniqueMods
     };
   }
 
