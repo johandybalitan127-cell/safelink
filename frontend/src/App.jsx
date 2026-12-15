@@ -18,6 +18,7 @@ import IntegrationsDashboard from './components/IntegrationsDashboard';
 import AdminAcademyManager from './components/AdminAcademyManager';
 import UserAcademyLMS from './components/UserAcademyLMS';
 import VerifyCertificatePage from './components/VerifyCertificatePage';
+import UserProgressCharts from './components/UserProgressCharts';
 
 const LandingPage = lazy(() => import('./components/landing/LandingPage'));
 
@@ -241,6 +242,11 @@ export default function App() {
   const [deletionError, setDeletionError] = useState('');
   const [deletionActionMsg, setDeletionActionMsg] = useState('');
 
+  // Progreso académico real del usuario en el Dashboard
+  const [userLmsCourses, setUserLmsCourses] = useState([]);
+  const [userLmsResults, setUserLmsResults] = useState([]);
+  const [userLmsCertsCount, setUserLmsCertsCount] = useState(0);
+
   // APIs Externas Oficiales de Costa Rica (Hacienda & BCCR)
   const [haciendaCedula, setHaciendaCedula] = useState('3101012019');
   const [haciendaResult, setHaciendaResult] = useState(null);
@@ -337,6 +343,20 @@ export default function App() {
           .then(res => res.json())
           .then(d => { if (d.success && Array.isArray(d.data)) setNotifications(d.data); })
           .catch(() => {});
+      }
+      if (token && activeScreen === '04 Dashboard usuario') {
+        Promise.all([
+          fetch('/api/academy/my-courses', { headers: authHeaders }).then(r => r.json()).catch(() => ({})),
+          fetch('/api/academy/my-progress', { headers: authHeaders }).then(r => r.json()).catch(() => ({})),
+          fetch('/api/academy/my-results', { headers: authHeaders }).then(r => r.json()).catch(() => ({}))
+        ]).then(([cData, pData, rData]) => {
+          if (cData?.success && Array.isArray(cData.data)) setUserLmsCourses(cData.data);
+          if (pData?.success && pData.data) {
+            if (Array.isArray(pData.data.completedLessonIds)) setCompletedLessonIds(pData.data.completedLessonIds);
+            setUserLmsCertsCount(Number(pData.data.certificatesCount) || 0);
+          }
+          if (rData?.success && Array.isArray(rData.data)) setUserLmsResults(rData.data);
+        });
       }
     }
 
@@ -1906,36 +1926,95 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* 3 Tarjetas de Estadísticas Reales */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
-                      <div>
-                        <span className="text-xs text-text-muted block">Análisis realizados</span>
-                        <p className="text-2xl font-bold font-mono text-text-main mt-1">{dashboardMetrics[0]?.value ?? 0}</p>
-                      </div>
-                      <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender">
-                        <BarChart3 className="w-4 h-4" />
-                      </div>
-                    </div>
-                    <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
-                      <div>
-                        <span className="text-xs text-text-muted block">Alertas detectadas</span>
-                        <p className="text-2xl font-bold font-mono text-text-main mt-1">{dashboardMetrics[1]?.value ?? 0}</p>
-                      </div>
-                      <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender">
-                        <BellRing className="w-4 h-4" />
-                      </div>
-                    </div>
-                    <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
-                      <div>
-                        <span className="text-xs text-text-muted block">Lecciones completadas</span>
-                        <p className="text-2xl font-bold font-mono text-text-main mt-1">{completedLessonIds.length}</p>
-                      </div>
-                      <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender">
-                        <Award className="w-4 h-4" />
-                      </div>
-                    </div>
-                  </div>
+                  {/* 6 Tarjetas de Estadísticas Reales (Seguridad + Academia) */}
+                  {(() => {
+                    const totalEnrolled = userLmsCourses.length;
+                    const completedCoursesCount = userLmsCourses.filter(
+                      (c) => c.status === 'COMPLETED' || Number(c.progressPercent) >= 100
+                    ).length;
+                    const avgCoursePct =
+                      totalEnrolled > 0
+                        ? Math.round(
+                            userLmsCourses.reduce((acc, c) => acc + (Number(c.progressPercent) || 0), 0) /
+                              totalEnrolled
+                          )
+                        : 0;
+                    const approvedQuizzesCount = userLmsResults.filter(
+                      (r) => r.reviewStatus !== 'PENDING_REVIEW' && r.passed
+                    ).length;
+
+                    return (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                          <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                            <div>
+                              <span className="text-xs text-text-muted block">Análisis realizados</span>
+                              <p className="text-2xl font-bold font-mono text-text-main mt-1">{dashboardMetrics[0]?.value ?? 0}</p>
+                            </div>
+                            <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender">
+                              <BarChart3 className="w-4 h-4" />
+                            </div>
+                          </div>
+                          <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                            <div>
+                              <span className="text-xs text-text-muted block">Alertas detectadas</span>
+                              <p className="text-2xl font-bold font-mono text-text-main mt-1">{dashboardMetrics[1]?.value ?? 0}</p>
+                            </div>
+                            <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender">
+                              <BellRing className="w-4 h-4" />
+                            </div>
+                          </div>
+                          <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                            <div>
+                              <span className="text-xs text-text-muted block">Lecciones completadas</span>
+                              <p className="text-2xl font-bold font-mono text-text-main mt-1">{completedLessonIds.length}</p>
+                            </div>
+                            <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender">
+                              <BookOpen className="w-4 h-4" />
+                            </div>
+                          </div>
+                          <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                            <div>
+                              <span className="text-xs text-text-muted block">Cursos completados</span>
+                              <p className="text-2xl font-bold font-mono text-text-main mt-1">
+                                {completedCoursesCount}
+                                <span className="text-sm font-normal text-text-muted"> / {totalEnrolled}</span>
+                              </p>
+                            </div>
+                            <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-emerald-400">
+                              <CheckCircle2 className="w-4 h-4" />
+                            </div>
+                          </div>
+                          <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                            <div>
+                              <span className="text-xs text-text-muted block">Avance promedio en cursos</span>
+                              <p className="text-2xl font-bold font-mono text-text-main mt-1">{avgCoursePct}%</p>
+                            </div>
+                            <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-primary">
+                              <Compass className="w-4 h-4" />
+                            </div>
+                          </div>
+                          <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                            <div>
+                              <span className="text-xs text-text-muted block">Quizzes aprobados</span>
+                              <p className="text-2xl font-bold font-mono text-text-main mt-1">{approvedQuizzesCount}</p>
+                            </div>
+                            <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-amber-400">
+                              <Award className="w-4 h-4" />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Gráficos interactivos de progreso por curso y resumen global */}
+                        <UserProgressCharts
+                          myCourses={userLmsCourses}
+                          myResults={userLmsResults}
+                          certificatesCount={userLmsCertsCount}
+                          onOpenAcademy={() => navigateTo('33 Academia')}
+                        />
+                      </>
+                    );
+                  })()}
 
                   {/* Herramientas de seguridad (4 tarjetas) */}
                   <div className="space-y-3">
