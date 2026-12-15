@@ -5,6 +5,7 @@ const virusTotalService = require('../virusTotalService');
 const urlhausService = require('../urlhausService');
 const { askOpenRouterJson } = require('../openRouterService');
 const { queryGoogleSafeBrowsing, queryRdap } = require('../integrations/urlAnalysisProviders');
+const { adminConfigStore } = require('../adminConfigStore');
 
 async function analyzeLink({ url }) {
   const findings = [];
@@ -81,7 +82,12 @@ async function analyzeLink({ url }) {
     hostname = rawUrl.toLowerCase().split('/')[0];
   }
 
-  const isOfficialDomain = officialDomains.some(
+  const dynamicTrusted = (adminConfigStore.trustedDomains || [])
+    .filter((d) => d.isActive && d.domain)
+    .map((d) => d.domain.toLowerCase());
+  const allOfficialDomains = [...new Set([...officialDomains, ...dynamicTrusted])];
+
+  const isOfficialDomain = allOfficialDomains.some(
     (domain) => hostname === domain || hostname.endsWith(`.${domain}`)
   );
 

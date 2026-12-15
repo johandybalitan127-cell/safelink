@@ -9,7 +9,7 @@ import {
   LayoutDashboard, ScanSearch, Radar, Landmark, Clock, BellRing, BookOpen,
   PlayCircle, Flag, HeartHandshake, UserCircle2, SlidersHorizontal, FolderKanban,
   ClipboardCheck, UserX, Fingerprint, BarChart3, Award, Globe, MessagesSquare,
-  Receipt, LifeBuoy, Lightbulb, MessageCircle, ChevronDown
+  Receipt, LifeBuoy, Lightbulb, MessageCircle, ChevronDown, Cloud
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
@@ -26,6 +26,14 @@ import {
   AdminRagCrud,
   AdminReportsCrud,
 } from './components/AdminCrudsPanel';
+import {
+  AdminMediaLibraryCrud,
+  AdminDeletionRequestsCrud,
+  AdminDailyTipsCrud,
+  AdminPoliciesCrud,
+  AdminCoachScenariosCrud,
+  AdminDomainsAndAgentsCrud,
+} from './components/AdminExtendedCruds';
 
 const LandingPage = lazy(() => import('./components/landing/LandingPage'));
 
@@ -90,7 +98,16 @@ export default function App() {
 
     // Validar acceso a dashboards y módulos según el rol de la sesión (RBAC estricto)
     const role = user.role || 'ROLE_USER';
-    const isAdminOnly = ['14 Administración', '06 Dashboard administrador', '34 Gestión Academia LMS', '35 Gestión de usuarios'].includes(activeScreen);
+    const isAdminOnly = [
+      '14 Administración',
+      '06 Dashboard administrador',
+      '34 Gestión Academia LMS',
+      '35 Gestión de usuarios',
+      '37 Biblioteca Multimedia Drive',
+      '38 Consejos del Día',
+      '39 Simulaciones SafeCoach',
+      '40 Dominios y Agentes'
+    ].includes(activeScreen);
     const isAuditAllowed = ['16 Gobernanza y bitácoras', '22 Gestión de bajas', '07 Dashboard auditor'].includes(activeScreen);
     const isAnalystAllowed = ['15 Documentos RAG', '05 Dashboard analista'].includes(activeScreen);
     const isStudentOnly = ['33 Academia', '04 Dashboard usuario'].includes(activeScreen);
@@ -254,6 +271,7 @@ export default function App() {
   const [userLmsCourses, setUserLmsCourses] = useState([]);
   const [userLmsResults, setUserLmsResults] = useState([]);
   const [userLmsCertsCount, setUserLmsCertsCount] = useState(0);
+  const [activeDailyTip, setActiveDailyTip] = useState(null);
 
   // Analítica académica real en el Dashboard de Administrador
   const [adminLmsStats, setAdminLmsStats] = useState(null);
@@ -296,7 +314,11 @@ export default function App() {
     ...(user?.role === 'ROLE_ADMIN'
       ? [
           { id: '35 Gestión de usuarios', label: 'Gestión de usuarios', icon: Users },
-          { id: '14 Administración', label: 'Agentes y APIs', icon: SlidersHorizontal }
+          { id: '37 Biblioteca Multimedia Drive', label: 'Biblioteca Drive', icon: Cloud },
+          { id: '38 Consejos del Día', label: 'Consejos del día', icon: Lightbulb },
+          { id: '39 Simulaciones SafeCoach', label: 'Escenarios SafeCoach', icon: Compass },
+          { id: '40 Dominios y Agentes', label: 'Dominios y Agentes', icon: Globe },
+          { id: '14 Administración', label: 'Integraciones y APIs', icon: SlidersHorizontal }
         ]
       : []),
     ...(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST'].includes(user?.role)
@@ -304,7 +326,7 @@ export default function App() {
       : []),
     ...(['ROLE_ADMIN', 'ROLE_AUDITOR'].includes(user?.role)
       ? [
-          { id: '16 Gobernanza y bitácoras', label: 'Auditoría y gobernanza', icon: ClipboardCheck },
+          { id: '16 Gobernanza y bitácoras', label: 'Políticas y gobernanza', icon: ClipboardCheck },
           { id: '22 Gestión de bajas', label: 'Bajas Ley 8968', icon: UserX }
         ]
       : [])
@@ -367,14 +389,16 @@ export default function App() {
         Promise.all([
           fetch('/api/academy/my-courses', { headers: authHeaders }).then(r => r.json()).catch(() => ({})),
           fetch('/api/academy/my-progress', { headers: authHeaders }).then(r => r.json()).catch(() => ({})),
-          fetch('/api/academy/my-results', { headers: authHeaders }).then(r => r.json()).catch(() => ({}))
-        ]).then(([cData, pData, rData]) => {
+          fetch('/api/academy/my-results', { headers: authHeaders }).then(r => r.json()).catch(() => ({})),
+          fetch('/api/admin-config/daily-tips/active').then(r => r.json()).catch(() => ({}))
+        ]).then(([cData, pData, rData, tipData]) => {
           if (cData?.success && Array.isArray(cData.data)) setUserLmsCourses(cData.data);
           if (pData?.success && pData.data) {
             if (Array.isArray(pData.data.completedLessonIds)) setCompletedLessonIds(pData.data.completedLessonIds);
             setUserLmsCertsCount(Number(pData.data.certificatesCount) || 0);
           }
           if (rData?.success && Array.isArray(rData.data)) setUserLmsResults(rData.data);
+          if (tipData?.success && tipData.data) setActiveDailyTip(tipData.data);
         });
       }
       if (token && activeScreen === '06 Dashboard administrador' && user?.role === 'ROLE_ADMIN') {
@@ -2165,8 +2189,19 @@ export default function App() {
                       <Lightbulb className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-text-main">Consejo de seguridad del día</p>
-                      <p className="text-xs text-text-muted">Nunca compartas códigos de verificación por WhatsApp.</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-xs font-bold text-text-main">
+                          {activeDailyTip?.title || 'Consejo de seguridad del día'}
+                        </p>
+                        {activeDailyTip?.category && (
+                          <span className="px-2 py-0.5 rounded-full bg-primary/15 text-primary text-[10px] font-mono font-bold">
+                            {activeDailyTip.category}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-text-muted">
+                        {activeDailyTip?.message || 'Nunca compartas códigos de verificación por WhatsApp.'}
+                      </p>
                     </div>
                   </div>
 
@@ -3151,74 +3186,28 @@ export default function App() {
               {/* ---------------- 16 GOBERNANZA Y BITÁCORAS (MySQL + RBAC) ---------------- */}
               {activeScreen === '16 Gobernanza y bitácoras' && (
                 <div className="space-y-6">
-                  <div>
-                    <h1 className="text-2xl font-bold text-text-main">Gobernanza de IA y Bitácora de Auditoría</h1>
-                    <p className="text-xs text-text-muted">Políticas éticas publicadas y registros inmutables de seguridad (MySQL)</p>
-                  </div>
-
-                  {user?.role === 'ROLE_ADMIN' && (
-                    <form onSubmit={handleCreatePolicy} className="bg-bg-card border border-border-card rounded-2xl p-5 space-y-3 shadow-sm">
-                      <p className="text-xs font-mono text-lavender font-bold">NUEVA POLÍTICA (BORRADOR)</p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input
-                          type="text"
-                          required
-                          minLength={2}
-                          value={policyForm.version}
-                          onChange={(e) => setPolicyForm({ ...policyForm, version: e.target.value })}
-                          placeholder="Versión (ej: v1.1)"
-                          className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs font-mono text-text-main focus:outline-none focus:border-primary"
-                        />
-                        <input
-                          type="text"
-                          required
-                          minLength={4}
-                          value={policyForm.title}
-                          onChange={(e) => setPolicyForm({ ...policyForm, title: e.target.value })}
-                          placeholder="Título"
-                          className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs font-mono text-text-main focus:outline-none focus:border-primary"
-                        />
+                  {user?.role === 'ROLE_ADMIN' ? (
+                    <AdminPoliciesCrud />
+                  ) : (
+                    <>
+                      <div>
+                        <h1 className="text-2xl font-bold text-text-main">Gobernanza de IA y Bitácora de Auditoría</h1>
+                        <p className="text-xs text-text-muted">Políticas éticas publicadas y registros inmutables de seguridad (MySQL)</p>
                       </div>
-                      <textarea
-                        required
-                        minLength={10}
-                        rows={3}
-                        value={policyForm.content}
-                        onChange={(e) => setPolicyForm({ ...policyForm, content: e.target.value })}
-                        placeholder="Contenido de la política"
-                        className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs font-mono text-text-main focus:outline-none focus:border-primary"
-                      />
-                      {policyMsg.text && (
-                        <p className={`text-xs font-mono ${policyMsg.isError ? 'text-alert' : 'text-safe'}`}>{policyMsg.text}</p>
-                      )}
-                      <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-mono font-bold hover:opacity-90 transition">
-                        Crear política
-                      </button>
-                    </form>
-                  )}
-
-                  {/* Políticas Éticas */}
-                  <div className="space-y-3">
-                    {govPolicies.map((pol) => (
-                      <div key={pol.id} className="bg-bg-card border border-border-card rounded-2xl p-5 space-y-2 shadow-sm">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-sm font-bold text-text-main">{pol.title} ({pol.version})</h3>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${pol.status === 'PUBLICADA' ? 'bg-safe/20 text-safe' : 'bg-bg-elevated text-text-muted'}`}>{pol.status}</span>
-                            {user?.role === 'ROLE_ADMIN' && pol.status !== 'PUBLICADA' && (
-                              <button
-                                onClick={() => handlePublishPolicy(pol.id)}
-                                className="px-2 py-0.5 rounded border border-primary/50 text-[10px] font-mono font-bold text-primary hover:bg-primary/10 transition"
-                              >
-                                Publicar
-                              </button>
-                            )}
+                      {/* Políticas Éticas (solo lectura para Auditor) */}
+                      <div className="space-y-3">
+                        {govPolicies.map((pol) => (
+                          <div key={pol.id} className="bg-bg-card border border-border-card rounded-2xl p-5 space-y-2 shadow-sm">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="text-sm font-bold text-text-main">{pol.title} ({pol.version})</h3>
+                              <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${pol.status === 'PUBLICADA' ? 'bg-safe/20 text-safe' : 'bg-bg-elevated text-text-muted'}`}>{pol.status}</span>
+                            </div>
+                            <p className="text-xs text-text-muted">{pol.content}</p>
                           </div>
-                        </div>
-                        <p className="text-xs text-text-muted">{pol.content}</p>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </>
+                  )}
 
                   {/* Bitácora Inmutable */}
                   <div className="bg-bg-card border border-border-card rounded-2xl overflow-hidden shadow-sm">
@@ -3249,35 +3238,39 @@ export default function App() {
 
               {/* ---------------- 22 GESTIÓN DE BAJAS LEY 8968 (MySQL + RBAC) ---------------- */}
               {activeScreen === '22 Gestión de bajas' && (
-                <div className="space-y-6">
-                  <div>
-                    <h1 className="text-2xl font-bold text-text-main">Gestión de bajas y Derecho al Olvido (Ley 8968)</h1>
-                    <p className="text-xs text-text-muted">Solicitudes de eliminación de datos registradas en auditoría</p>
-                  </div>
-                  <div className="bg-bg-card border border-border-card rounded-2xl overflow-hidden shadow-sm">
-                    {deletionError ? (
-                      <div className="p-5 text-xs font-mono text-alert">{deletionError}</div>
-                    ) : deletionRequests.length === 0 ? (
-                      <div className="p-6 text-center text-xs font-mono text-text-muted">
-                        No hay solicitudes de eliminación de datos pendientes en este momento.
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-border-card text-xs font-mono">
-                        {deletionRequests.map((reqItem) => (
-                          <div key={reqItem.id} className="p-4 flex items-center justify-between gap-3">
-                            <div>
-                              <p className="text-text-main font-bold">{reqItem.user?.fullName || 'Usuario anonimizado'}</p>
-                              <p className="text-[11px] text-text-muted">{reqItem.user?.email || reqItem.details?.email}</p>
+                user?.role === 'ROLE_ADMIN' ? (
+                  <AdminDeletionRequestsCrud />
+                ) : (
+                  <div className="space-y-6">
+                    <div>
+                      <h1 className="text-2xl font-bold text-text-main">Gestión de bajas y Derecho al Olvido (Ley 8968)</h1>
+                      <p className="text-xs text-text-muted">Solicitudes de eliminación de datos registradas en auditoría</p>
+                    </div>
+                    <div className="bg-bg-card border border-border-card rounded-2xl overflow-hidden shadow-sm">
+                      {deletionError ? (
+                        <div className="p-5 text-xs font-mono text-alert">{deletionError}</div>
+                      ) : deletionRequests.length === 0 ? (
+                        <div className="p-6 text-center text-xs font-mono text-text-muted">
+                          No hay solicitudes de eliminación de datos pendientes en este momento.
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-border-card text-xs font-mono">
+                          {deletionRequests.map((reqItem) => (
+                            <div key={reqItem.id} className="p-4 flex items-center justify-between gap-3">
+                              <div>
+                                <p className="text-text-main font-bold">{reqItem.user?.fullName || 'Usuario anonimizado'}</p>
+                                <p className="text-[11px] text-text-muted">{reqItem.user?.email || reqItem.details?.email}</p>
+                              </div>
+                              <span className="px-2.5 py-0.5 rounded bg-safe/20 text-safe text-[10px] font-bold">
+                                PROCESADO LEY 8968
+                              </span>
                             </div>
-                            <span className="px-2.5 py-0.5 rounded bg-safe/20 text-safe text-[10px] font-bold">
-                              PROCESADO LEY 8968
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )
               )}
 
               {/* ---------------- 10 DETALLE DE ANÁLISIS / 31 REPUTACIÓN EXTERNA ---------------- */}
@@ -3615,9 +3608,21 @@ export default function App() {
                 );
               })()}
 
-              {/* ---------------- 34 GESTIÓN ACADEMIA SEGURA LMS (SOLO ADMIN) ---------------- */}
+              {/* ---------------- 34-40 MÓDULOS DE GESTIÓN ADMINISTRATIVA (SOLO ADMIN) ---------------- */}
               {activeScreen === '35 Gestión de usuarios' && user?.role === 'ROLE_ADMIN' && (
                 <AdminUsersCrud />
+              )}
+              {activeScreen === '37 Biblioteca Multimedia Drive' && user?.role === 'ROLE_ADMIN' && (
+                <AdminMediaLibraryCrud />
+              )}
+              {activeScreen === '38 Consejos del Día' && user?.role === 'ROLE_ADMIN' && (
+                <AdminDailyTipsCrud />
+              )}
+              {activeScreen === '39 Simulaciones SafeCoach' && user?.role === 'ROLE_ADMIN' && (
+                <AdminCoachScenariosCrud />
+              )}
+              {activeScreen === '40 Dominios y Agentes' && user?.role === 'ROLE_ADMIN' && (
+                <AdminDomainsAndAgentsCrud />
               )}
               {activeScreen === '34 Gestión Academia LMS' && user?.role === 'ROLE_ADMIN' && (
                 <AdminAcademyManager initialTab={adminLmsInitialTab} />

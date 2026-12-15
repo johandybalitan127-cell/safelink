@@ -5,7 +5,7 @@ const { roleGuard } = require('../middlewares/roleGuard');
 const { validateBody } = require('../middlewares/validator');
 const governanceController = require('../controllers/governance.controller');
 
-// Políticas de gobernanza (MySQL)
+// Políticas de gobernanza (CRUD completo)
 router.get('/policies', governanceController.getPolicies);
 router.post(
   '/policies',
@@ -13,6 +13,18 @@ router.post(
   roleGuard(['ROLE_ADMIN']),
   validateBody(governanceController.createPolicySchema),
   governanceController.createPolicy
+);
+router.patch(
+  '/policies/:id',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN']),
+  governanceController.updatePolicy
+);
+router.delete(
+  '/policies/:id',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN']),
+  governanceController.deletePolicy
 );
 router.patch(
   '/policies/:id/publish',

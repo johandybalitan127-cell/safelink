@@ -27,6 +27,7 @@ const externalRoutes = require('./routes/external.routes');
 const workflowRoutes = require('./routes/workflowRoutes');
 const integrationsRoutes = require('./routes/integrations.routes');
 const adminAcademyRoutes = require('./routes/adminAcademy.routes');
+const adminConfigRoutes = require('./routes/adminConfig.routes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -117,6 +118,7 @@ app.use('/api/external', externalRoutes);
 app.use('/api/workflows', workflowRoutes);
 app.use('/api/integrations', integrationsRoutes);
 app.use('/api/admin/academy', adminAcademyRoutes);
+app.use('/api/admin-config', adminConfigRoutes);
 app.use('/uploads/videos', express.static(path.join(__dirname, '../uploads/videos')));
 
 // SPA fallback del Frontend React (Vite) en Railway / producción

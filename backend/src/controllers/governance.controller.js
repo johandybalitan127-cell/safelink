@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const { z } = require('zod');
 const { AuditLog, User, Role, GovernancePolicy, RagDocument } = require('../models');
 const { store, isDbUnavailableError, nextId, addAuditLog } = require('../services/demoStore');
+const { adminConfigStore } = require('../services/adminConfigStore');
 
 const createPolicySchema = z.object({
   version: z.string().min(2, 'Versión requerida (ej: v1.1)'),
@@ -148,6 +149,52 @@ async function createPolicy(req, res) {
     }
   } catch (err) {
     res.status(500).json({ success: false, message: 'Error al crear la política.', error: err.message });
+  }
+}
+
+async function updatePolicy(req, res) {
+  try {
+    const id = Number(req.params.id);
+    const { version, title, content } = req.body || {};
+    try {
+      const policy = await GovernancePolicy.findByPk(id);
+      if (!policy) return res.status(404).json({ success: false, message: 'Política no encontrada.' });
+      if (version) policy.version = String(version).trim();
+      if (title) policy.title = String(title).trim();
+      if (content) policy.content = String(content).trim();
+      await policy.save();
+      return res.json({ success: true, message: 'Política actualizada.', data: policy });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const policy = store.governancePolicies.find((p) => p.id === id);
+      if (!policy) return res.status(404).json({ success: false, message: 'Política no encontrada.' });
+      if (version) policy.version = String(version).trim();
+      if (title) policy.title = String(title).trim();
+      if (content) policy.content = String(content).trim();
+      return res.json({ success: true, message: 'Política actualizada (Modo Demo).', data: policy });
+    }
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error actualizando política.', error: err.message });
+  }
+}
+
+async function deletePolicy(req, res) {
+  try {
+    const id = Number(req.params.id);
+    try {
+      const policy = await GovernancePolicy.findByPk(id);
+      if (!policy) return res.status(404).json({ success: false, message: 'Política no encontrada.' });
+      await policy.destroy();
+      return res.json({ success: true, message: 'Política eliminada.' });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const idx = store.governancePolicies.findIndex((p) => p.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Política no encontrada.' });
+      store.governancePolicies.splice(idx, 1);
+      return res.json({ success: true, message: 'Política eliminada (Modo Demo).' });
+    }
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error eliminando política.', error: err.message });
   }
 }
 
@@ -625,7 +672,8 @@ async function getDataDeletionRequests(req, res) {
             email: r.user.email,
             isActive: r.user.isActive
           } : null,
-          createdAt: r.get('created_at') || r.createdAt
+          createdAt: r.get('created_at') || r.createdAt,
+          resolution: adminConfigStore.deletionResolutions[String(r.id)] || { status: 'PENDIENTE', notes: '' }
         }))
       });
     } catch (dbErr) {
@@ -640,7 +688,8 @@ async function getDataDeletionRequests(req, res) {
             action: r.action,
             details: r.details,
             user: u ? { id: u.id, fullName: u.fullName, email: u.email, isActive: u.isActive } : null,
-            createdAt: r.createdAt
+            createdAt: r.createdAt,
+            resolution: adminConfigStore.deletionResolutions[String(r.id)] || { status: 'PENDIENTE', notes: '' }
           };
         });
 
@@ -658,6 +707,8 @@ module.exports = {
   updateUserStatusSchema,
   getPolicies,
   createPolicy,
+  updatePolicy,
+  deletePolicy,
   publishPolicy,
   getRagDocuments,
   createRagDocument,

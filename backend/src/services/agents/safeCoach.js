@@ -3,6 +3,7 @@
 // Conectado al servicio centralizado OpenRouter (OPENROUTER_TEXT_MODEL) con respaldo curado
 
 const { askOpenRouterJson } = require('../openRouterService');
+const { adminConfigStore } = require('../adminConfigStore');
 
 const fallbackScenarios = {
   SINPE_MOVIL: {
@@ -152,6 +153,40 @@ Responde SOLO en JSON válido con exactamente esta estructura:
       difficulty,
       provider: `OpenRouter (${aiResult.model})`,
       scenario: aiResult.parsed,
+      learningObjective: 'Desarrollar reflejos preventivos sin sensación de culpa ni vulnerabilidad.'
+    };
+  }
+
+  const adminMatch = (adminConfigStore.coachScenarios || []).find(
+    (s) => s.isActive && (!category || s.category === category)
+  );
+  if (adminMatch) {
+    return {
+      agent: 'safeCoach',
+      displayName: 'SafeCoach Educativo',
+      category,
+      difficulty,
+      provider: 'Banco de Escenarios Administrado (SafeLink)',
+      scenario: {
+        title: adminMatch.title,
+        microCapsule: adminMatch.safeAction || 'Verifica siempre por canales oficiales antes de entregar datos o dinero.',
+        context: adminMatch.messagePrompt,
+        options: [
+          {
+            id: 'A',
+            text: adminMatch.safeAction || 'Detenerse y verificar por el canal oficial de la institución.',
+            isSecure: true,
+            feedback: '¡Excelente decisión! Confirmar por canales oficiales neutraliza la estafa.'
+          },
+          {
+            id: 'B',
+            text: 'Seguir las instrucciones urgentes del mensaje para evitar bloqueos o perder la oportunidad.',
+            isSecure: false,
+            feedback: `Señales detectadas: ${(adminMatch.redFlags || []).join(', ') || 'urgencia artificial y solicitud riesgosa'}.`
+          }
+        ],
+        tacticAnalysis: (adminMatch.redFlags || []).join(' · ') || 'Manipulación por urgencia y suplantación.'
+      },
       learningObjective: 'Desarrollar reflejos preventivos sin sensación de culpa ni vulnerabilidad.'
     };
   }
