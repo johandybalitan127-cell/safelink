@@ -292,6 +292,34 @@ async function generateAiDocumentation(req, res) {
   }
 }
 
+async function deleteReport(req, res) {
+  try {
+    const id = Number(req.params.id);
+    try {
+      const report = await SecurityReport.findByPk(id);
+      if (!report) return res.status(404).json({ success: false, message: 'Reporte no encontrado.' });
+      await report.destroy();
+      await AuditLog.create({
+        userId: req.user ? req.user.id : null,
+        action: 'SECURITY_REPORT_DELETED',
+        resourceType: 'SECURITY_REPORT',
+        resourceId: String(id),
+        details: { incidentType: report.incidentType }
+      });
+      return res.json({ success: true, message: 'Reporte eliminado correctamente.' });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const idx = store.securityReports.findIndex((r) => r.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Reporte no encontrado.' });
+      store.securityReports.splice(idx, 1);
+      addAuditLog({ userId: req.user?.id || null, action: 'SECURITY_REPORT_DELETED', resourceType: 'SECURITY_REPORT', resourceId: id });
+      return res.json({ success: true, message: 'Reporte eliminado correctamente (Modo Demo).' });
+    }
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Error al eliminar el reporte.', error: error.message });
+  }
+}
+
 module.exports = {
   createReportSchema,
   updateStatusSchema,
@@ -299,5 +327,6 @@ module.exports = {
   getReports,
   createReport,
   updateReportStatus,
+  deleteReport,
   generateAiDocumentation
 };

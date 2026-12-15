@@ -478,6 +478,15 @@ async function updateModule(req, res) {
     await logAdminAudit(req, 'LMS_UPDATE_MODULE', 'academy_modules', mod.id, updates);
     return res.json({ success: true, data: mod });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const mod = lmsStore.modules.find((m) => m.id === Number(req.params.id));
+      if (!mod) return res.status(404).json({ success: false, message: 'Módulo no encontrado.' });
+      ['title', 'description', 'durationMinutes', 'objectives', 'orderIndex', 'status'].forEach((f) => {
+        if (req.body[f] !== undefined) mod[f] = req.body[f];
+      });
+      saveLmsState();
+      return res.json({ success: true, data: mod });
+    }
     return res.status(500).json({ success: false, message: 'Error actualizando módulo.', error: err.message });
   }
 }
@@ -490,6 +499,16 @@ async function deleteModule(req, res) {
     await logAdminAudit(req, 'LMS_DELETE_MODULE', 'academy_modules', req.params.id, {});
     return res.json({ success: true, deleted: true });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const mid = Number(req.params.id);
+      const idx = lmsStore.modules.findIndex((m) => m.id === mid);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Módulo no encontrado.' });
+      lmsStore.modules.splice(idx, 1);
+      lmsStore.lessons = lmsStore.lessons.filter((l) => l.moduleId !== mid);
+      lmsStore.assessments = lmsStore.assessments.filter((a) => a.moduleId !== mid);
+      saveLmsState();
+      return res.json({ success: true, deleted: true });
+    }
     return res.status(500).json({ success: false, message: 'Error eliminando módulo.', error: err.message });
   }
 }
@@ -575,6 +594,17 @@ async function updateLesson(req, res) {
     await logAdminAudit(req, 'LMS_UPDATE_LESSON', 'academy_lessons', lesson.id, { fields: Object.keys(updates) });
     return res.json({ success: true, data: lesson });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const les = lmsStore.lessons.find((l) => l.id === Number(req.params.id));
+      if (!les) return res.status(404).json({ success: false, message: 'Lección no encontrada.' });
+      ['title', 'description', 'contentType', 'contentHtml', 'videoUrl', 'resourceUrl', 'durationMinutes', 'orderIndex', 'status', 'isRequired'].forEach((f) => {
+        if (req.body[f] !== undefined) {
+          les[f] = f === 'contentHtml' ? sanitizeLessonHtml(req.body[f]) : req.body[f];
+        }
+      });
+      saveLmsState();
+      return res.json({ success: true, data: les });
+    }
     return res.status(500).json({ success: false, message: 'Error actualizando lección.', error: err.message });
   }
 }
@@ -587,6 +617,13 @@ async function deleteLesson(req, res) {
     await logAdminAudit(req, 'LMS_DELETE_LESSON', 'academy_lessons', req.params.id, {});
     return res.json({ success: true, deleted: true });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const idx = lmsStore.lessons.findIndex((l) => l.id === Number(req.params.id));
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Lección no encontrada.' });
+      lmsStore.lessons.splice(idx, 1);
+      saveLmsState();
+      return res.json({ success: true, deleted: true });
+    }
     return res.status(500).json({ success: false, message: 'Error eliminando lección.', error: err.message });
   }
 }
@@ -1576,6 +1613,53 @@ async function aiChatBuilder(req, res) {
   }
 }
 
+async function updateAssessment(req, res) {
+  try {
+    const id = Number(req.params.id);
+    const { title, passingScore, maxAttempts } = req.body || {};
+    const assessment = await AcademyAssessment.findByPk(id);
+    if (!assessment) return res.status(404).json({ success: false, message: 'Quiz no encontrado.' });
+    const updates = {};
+    if (title) updates.title = String(title).trim();
+    if (passingScore !== undefined) updates.passingScore = Number(passingScore) || 80;
+    if (maxAttempts !== undefined) updates.maxAttempts = Number(maxAttempts) || 3;
+    await assessment.update(updates);
+    await logAdminAudit(req, 'LMS_UPDATE_ASSESSMENT', 'academy_assessments', id, updates);
+    return res.json({ success: true, data: assessment });
+  } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const ass = lmsStore.assessments.find((a) => a.id === Number(req.params.id));
+      if (!ass) return res.status(404).json({ success: false, message: 'Quiz no encontrado.' });
+      if (req.body?.title) ass.title = String(req.body.title).trim();
+      if (req.body?.passingScore !== undefined) ass.passingScore = Number(req.body.passingScore) || 80;
+      if (req.body?.maxAttempts !== undefined) ass.maxAttempts = Number(req.body.maxAttempts) || 3;
+      saveLmsState();
+      return res.json({ success: true, data: ass });
+    }
+    return res.status(500).json({ success: false, message: 'Error actualizando quiz.', error: err.message });
+  }
+}
+
+async function deleteAssessment(req, res) {
+  try {
+    const id = Number(req.params.id);
+    const assessment = await AcademyAssessment.findByPk(id);
+    if (!assessment) return res.status(404).json({ success: false, message: 'Quiz no encontrado.' });
+    await assessment.destroy();
+    await logAdminAudit(req, 'LMS_DELETE_ASSESSMENT', 'academy_assessments', id, {});
+    return res.json({ success: true, deleted: true });
+  } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const idx = lmsStore.assessments.findIndex((a) => a.id === Number(req.params.id));
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Quiz no encontrado.' });
+      lmsStore.assessments.splice(idx, 1);
+      saveLmsState();
+      return res.json({ success: true, deleted: true });
+    }
+    return res.status(500).json({ success: false, message: 'Error eliminando quiz.', error: err.message });
+  }
+}
+
 module.exports = {
   listCourses,
   getCourseDetail,
@@ -1592,6 +1676,8 @@ module.exports = {
   deleteLesson,
   uploadVideo,
   createAssessment,
+  updateAssessment,
+  deleteAssessment,
   listStudents,
   getStatistics,
   listCertificates,

@@ -67,6 +67,8 @@ router.post('/videos/upload', videoUpload.single('video'), ctrl.uploadVideo);
 
 // Evaluaciones y revisión/calificación manual de quizzes por el administrador
 router.post('/assessments', ctrl.createAssessment);
+router.patch('/assessments/:id', ctrl.updateAssessment);
+router.delete('/assessments/:id', ctrl.deleteAssessment);
 router.get('/attempts', ctrl.listQuizAttempts);
 router.patch('/attempts/:id/grade', ctrl.gradeQuizAttempt);
 

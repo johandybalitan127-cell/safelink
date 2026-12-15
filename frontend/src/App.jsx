@@ -20,6 +20,12 @@ import UserAcademyLMS from './components/UserAcademyLMS';
 import VerifyCertificatePage from './components/VerifyCertificatePage';
 import UserProgressCharts from './components/UserProgressCharts';
 import AdminAnalyticsCharts from './components/AdminAnalyticsCharts';
+import {
+  AdminUsersCrud,
+  AdminThreatsCrud,
+  AdminRagCrud,
+  AdminReportsCrud,
+} from './components/AdminCrudsPanel';
 
 const LandingPage = lazy(() => import('./components/landing/LandingPage'));
 
@@ -83,7 +89,7 @@ export default function App() {
 
     // Validar acceso a dashboards y módulos según el rol de la sesión (RBAC estricto)
     const role = user.role || 'ROLE_USER';
-    const isAdminOnly = ['14 Administración', '06 Dashboard administrador', '34 Gestión Academia LMS'].includes(activeScreen);
+    const isAdminOnly = ['14 Administración', '06 Dashboard administrador', '34 Gestión Academia LMS', '35 Gestión de usuarios'].includes(activeScreen);
     const isAuditAllowed = ['16 Gobernanza y bitácoras', '22 Gestión de bajas', '07 Dashboard auditor'].includes(activeScreen);
     const isAnalystAllowed = ['15 Documentos RAG', '05 Dashboard analista'].includes(activeScreen);
     const isStudentOnly = ['33 Academia', '04 Dashboard usuario'].includes(activeScreen);
@@ -287,7 +293,10 @@ export default function App() {
   // Módulos adicionales visibles SOLO según el rol autenticado (RBAC)
   const roleMenuItems = [
     ...(user?.role === 'ROLE_ADMIN'
-      ? [{ id: '14 Administración', label: 'Usuarios, Agentes y APIs', icon: SlidersHorizontal }]
+      ? [
+          { id: '35 Gestión de usuarios', label: 'Gestión de usuarios', icon: Users },
+          { id: '14 Administración', label: 'Agentes y APIs', icon: SlidersHorizontal }
+        ]
       : []),
     ...(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST'].includes(user?.role)
       ? [{ id: '15 Documentos RAG', label: 'Base de conocimiento RAG', icon: FolderKanban }]
@@ -2276,7 +2285,9 @@ export default function App() {
                       const MIcon = idx === 0 ? Users : idx === 1 ? ShieldCheck : ShieldAlert;
                       const targetScreen =
                         user?.role === 'ROLE_ADMIN'
-                          ? idx === 2
+                          ? idx === 0
+                            ? '35 Gestión de usuarios'
+                            : idx === 2
                             ? '11 Centro de amenazas'
                             : '14 Administración'
                           : idx === 2
@@ -2635,7 +2646,10 @@ export default function App() {
               )}
 
               {/* ---------------- 11 CENTRO DE AMENAZAS (MySQL Alertas + IoCs) ---------------- */}
-              {activeScreen === '11 Centro de amenazas' && (
+              {activeScreen === '11 Centro de amenazas' && user?.role === 'ROLE_ADMIN' && (
+                <AdminThreatsCrud />
+              )}
+              {activeScreen === '11 Centro de amenazas' && user?.role !== 'ROLE_ADMIN' && (
                 <div className="space-y-6">
                   <div>
                     <h1 className="text-2xl font-bold text-text-main">Centro de amenazas (Costa Rica)</h1>
@@ -2716,7 +2730,10 @@ export default function App() {
               )}
 
               {/* ---------------- 13 REPORTES CIUDADANOS + GENERADOR DE DOCUMENTACIÓN IA ---------------- */}
-              {activeScreen === '13 Reportes' && (
+              {activeScreen === '13 Reportes' && user?.role === 'ROLE_ADMIN' && (
+                <AdminReportsCrud />
+              )}
+              {activeScreen === '13 Reportes' && user?.role !== 'ROLE_ADMIN' && (
                 <div className="space-y-6">
                   <div>
                     <h1 className="text-2xl font-bold text-text-main">Reportes y Documentación Automática IA</h1>
@@ -3004,7 +3021,10 @@ export default function App() {
               )}
 
               {/* ---------------- 15 DOCUMENTOS RAG (MySQL) ---------------- */}
-              {activeScreen === '15 Documentos RAG' && (
+              {activeScreen === '15 Documentos RAG' && user?.role === 'ROLE_ADMIN' && (
+                <AdminRagCrud />
+              )}
+              {activeScreen === '15 Documentos RAG' && user?.role !== 'ROLE_ADMIN' && (
                 <div className="space-y-6">
                   <div>
                     <h1 className="text-2xl font-bold text-text-main">Base de conocimiento RAG (Costa Rica)</h1>
@@ -3532,6 +3552,9 @@ export default function App() {
               })()}
 
               {/* ---------------- 34 GESTIÓN ACADEMIA SEGURA LMS (SOLO ADMIN) ---------------- */}
+              {activeScreen === '35 Gestión de usuarios' && user?.role === 'ROLE_ADMIN' && (
+                <AdminUsersCrud />
+              )}
               {activeScreen === '34 Gestión Academia LMS' && user?.role === 'ROLE_ADMIN' && (
                 <AdminAcademyManager initialTab={adminLmsInitialTab} />
               )}

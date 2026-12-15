@@ -28,4 +28,12 @@ router.patch(
   reportsController.updateReportStatus
 );
 
+// Eliminar reporte (Exclusivo ADMIN)
+router.delete(
+  '/:id',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN']),
+  reportsController.deleteReport
+);
+
 module.exports = router;

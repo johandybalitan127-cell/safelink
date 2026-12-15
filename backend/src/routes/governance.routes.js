@@ -21,7 +21,7 @@ router.patch(
   governanceController.publishPolicy
 );
 
-// Base de conocimiento RAG (MySQL)
+// Base de conocimiento RAG (CRUD completo)
 router.get('/rag-documents', governanceController.getRagDocuments);
 router.post(
   '/rag-documents',
@@ -30,15 +30,40 @@ router.post(
   validateBody(governanceController.createRagSchema),
   governanceController.createRagDocument
 );
+router.patch(
+  '/rag-documents/:id',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST']),
+  governanceController.updateRagDocument
+);
+router.delete(
+  '/rag-documents/:id',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN']),
+  governanceController.deleteRagDocument
+);
 
-// Listado y gestión de usuarios para panel de administración (Exclusivo ADMIN)
+// Gestión de usuarios CRUD completo (Exclusivo ADMIN)
 router.get('/users', verifyToken, roleGuard(['ROLE_ADMIN']), governanceController.getAdminUsers);
+router.post(
+  '/users',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN']),
+  validateBody(governanceController.createAdminUserSchema),
+  governanceController.createAdminUser
+);
 router.patch(
   '/users/:id',
   verifyToken,
   roleGuard(['ROLE_ADMIN']),
   validateBody(governanceController.updateUserStatusSchema),
   governanceController.updateUserAdmin
+);
+router.delete(
+  '/users/:id',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN']),
+  governanceController.deleteAdminUser
 );
 
 // Bitácora de auditoría (Exclusivo AUDITOR y ADMIN)

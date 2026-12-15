@@ -29,7 +29,7 @@ router.post('/chat', validateBody(agentsController.chatSchema), agentsController
 // Agente 7: SafeCoach Educativo
 router.get('/coach/simulation', agentsController.getCoachSimulation);
 
-// Agente 8: ThreatIntel CR (MySQL IoCs + Community Alerts)
+// Agente 8: ThreatIntel CR (CRUD completo de Alertas Comunitarias e IoCs)
 router.get('/threat-intel/overview', agentsController.getThreatIntelOverview);
 router.post(
   '/threat-intel/alerts',
@@ -37,6 +37,30 @@ router.post(
   roleGuard(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST']),
   validateBody(agentsController.createAlertSchema),
   agentsController.createCommunityAlert
+);
+router.patch(
+  '/threat-intel/alerts/:id',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST']),
+  agentsController.updateCommunityAlert
+);
+router.delete(
+  '/threat-intel/alerts/:id',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN']),
+  agentsController.deleteCommunityAlert
+);
+router.post(
+  '/threat-intel/iocs',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST']),
+  agentsController.createIoc
+);
+router.delete(
+  '/threat-intel/iocs/:id',
+  verifyToken,
+  roleGuard(['ROLE_ADMIN']),
+  agentsController.deleteIoc
 );
 
 // Estado general de los 8 Agentes IA en MySQL

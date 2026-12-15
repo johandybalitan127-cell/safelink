@@ -1,3 +1,4 @@
+const bcrypt = require('bcrypt');
 const { z } = require('zod');
 const { AuditLog, User, Role, GovernancePolicy, RagDocument } = require('../models');
 const { store, isDbUnavailableError, nextId, addAuditLog } = require('../services/demoStore');
@@ -16,7 +17,18 @@ const createRagSchema = z.object({
   metadata: z.record(z.any()).optional()
 });
 
+const createAdminUserSchema = z.object({
+  fullName: z.string().min(3, 'Nombre completo requerido (mínimo 3 caracteres)'),
+  email: z.string().email('Correo electrónico inválido'),
+  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
+  phoneNumber: z.string().max(25).optional().nullable(),
+  role: z.enum(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST', 'ROLE_USER', 'ROLE_AUDITOR']).default('ROLE_USER'),
+  gender: z.enum(['M', 'F', 'O']).optional()
+});
+
 const updateUserStatusSchema = z.object({
+  fullName: z.string().min(3).optional(),
+  phoneNumber: z.string().max(25).optional().nullable(),
   isActive: z.boolean().optional(),
   role: z.enum(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST', 'ROLE_USER', 'ROLE_AUDITOR']).optional()
 });
@@ -322,13 +334,172 @@ async function getAdminUsers(req, res) {
   }
 }
 
+async function updateRagDocument(req, res) {
+  try {
+    const id = Number(req.params.id);
+    const { title, category, content } = req.body || {};
+    try {
+      const doc = await RagDocument.findByPk(id);
+      if (!doc) return res.status(404).json({ success: false, message: 'Documento RAG no encontrado.' });
+      if (title) doc.title = String(title).trim();
+      if (category) doc.category = String(category).trim().toUpperCase();
+      if (content) doc.content = String(content).trim();
+      await doc.save();
+      await AuditLog.create({
+        userId: req.user ? req.user.id : null,
+        action: 'RAG_DOCUMENT_UPDATED',
+        resourceType: 'RAG_DOCUMENT',
+        resourceId: String(id),
+        details: { title: doc.title, category: doc.category }
+      });
+      return res.json({ success: true, message: 'Documento RAG actualizado.', data: doc });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const doc = store.ragDocuments.find((d) => d.id === id);
+      if (!doc) return res.status(404).json({ success: false, message: 'Documento RAG no encontrado.' });
+      if (title) doc.title = String(title).trim();
+      if (category) doc.category = String(category).trim().toUpperCase();
+      if (content) doc.content = String(content).trim();
+      addAuditLog({ userId: req.user?.id || null, action: 'RAG_DOCUMENT_UPDATED', resourceType: 'RAG_DOCUMENT', resourceId: id, details: { title: doc.title } });
+      return res.json({ success: true, message: 'Documento RAG actualizado (Modo Demo).', data: doc });
+    }
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error al actualizar documento RAG.', error: err.message });
+  }
+}
+
+async function deleteRagDocument(req, res) {
+  try {
+    const id = Number(req.params.id);
+    try {
+      const doc = await RagDocument.findByPk(id);
+      if (!doc) return res.status(404).json({ success: false, message: 'Documento RAG no encontrado.' });
+      await doc.destroy();
+      await AuditLog.create({
+        userId: req.user ? req.user.id : null,
+        action: 'RAG_DOCUMENT_DELETED',
+        resourceType: 'RAG_DOCUMENT',
+        resourceId: String(id),
+        details: { title: doc.title }
+      });
+      return res.json({ success: true, message: 'Documento RAG eliminado.' });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const idx = store.ragDocuments.findIndex((d) => d.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Documento RAG no encontrado.' });
+      store.ragDocuments.splice(idx, 1);
+      addAuditLog({ userId: req.user?.id || null, action: 'RAG_DOCUMENT_DELETED', resourceType: 'RAG_DOCUMENT', resourceId: id });
+      return res.json({ success: true, message: 'Documento RAG eliminado (Modo Demo).' });
+    }
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error al eliminar documento RAG.', error: err.message });
+  }
+}
+
+async function createAdminUser(req, res) {
+  try {
+    const { fullName, email, password, phoneNumber = null, role = 'ROLE_USER', gender = null } = req.body;
+    const normalizedEmail = email.trim().toLowerCase();
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    try {
+      const existing = await User.findOne({ where: { email: normalizedEmail } });
+      if (existing) {
+        return res.status(409).json({ success: false, message: 'Ya existe un usuario con ese correo electrónico.' });
+      }
+      const targetRole = await Role.findOne({ where: { name: role } });
+      if (!targetRole) {
+        return res.status(400).json({ success: false, message: `Rol ${role} no encontrado.` });
+      }
+      const created = await User.create({
+        roleId: targetRole.id,
+        fullName: fullName.trim(),
+        email: normalizedEmail,
+        passwordHash,
+        phoneNumber: phoneNumber || null,
+        isActive: true
+      });
+      await AuditLog.create({
+        userId: req.user?.id || null,
+        action: 'ADMIN_USER_CREATED',
+        resourceType: 'USER',
+        resourceId: String(created.id),
+        details: { email: normalizedEmail, role }
+      });
+      return res.status(201).json({
+        success: true,
+        message: 'Usuario creado exitosamente.',
+        data: { id: created.id, fullName: created.fullName, email: created.email, phoneNumber: created.phoneNumber, isActive: created.isActive, role }
+      });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      if (store.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+        return res.status(409).json({ success: false, message: 'Ya existe un usuario con ese correo electrónico.' });
+      }
+      const roleObj = store.roles.find((r) => r.name === role) || { id: 3, name: 'ROLE_USER' };
+      const newUser = {
+        id: nextId(store.users),
+        roleId: roleObj.id,
+        role: roleObj.name,
+        fullName: fullName.trim(),
+        email: normalizedEmail,
+        passwordHash,
+        phoneNumber: phoneNumber || null,
+        gender: gender || null,
+        isActive: true,
+        createdAt: new Date().toISOString()
+      };
+      store.users.push(newUser);
+      addAuditLog({ userId: req.user?.id || null, action: 'ADMIN_USER_CREATED', resourceType: 'USER', resourceId: newUser.id, details: { email: normalizedEmail, role: roleObj.name } });
+      return res.status(201).json({
+        success: true,
+        message: 'Usuario creado exitosamente (Modo Demo).',
+        data: { id: newUser.id, fullName: newUser.fullName, email: newUser.email, phoneNumber: newUser.phoneNumber, isActive: newUser.isActive, role: newUser.role }
+      });
+    }
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error al crear usuario.', error: err.message });
+  }
+}
+
+async function deleteAdminUser(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (req.user && Number(req.user.id) === id) {
+      return res.status(400).json({ success: false, message: 'No puedes eliminar tu propia cuenta de administrador activa.' });
+    }
+    try {
+      const user = await User.findByPk(id);
+      if (!user) return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
+      await user.destroy();
+      await AuditLog.create({
+        userId: req.user?.id || null,
+        action: 'ADMIN_USER_DELETED',
+        resourceType: 'USER',
+        resourceId: String(id),
+        details: { email: user.email }
+      });
+      return res.json({ success: true, message: 'Usuario eliminado correctamente.' });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const idx = store.users.findIndex((u) => u.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
+      const removed = store.users.splice(idx, 1)[0];
+      addAuditLog({ userId: req.user?.id || null, action: 'ADMIN_USER_DELETED', resourceType: 'USER', resourceId: id, details: { email: removed.email } });
+      return res.json({ success: true, message: 'Usuario eliminado correctamente (Modo Demo).' });
+    }
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error al eliminar usuario.', error: err.message });
+  }
+}
+
 /**
- * Actualizar estado o rol de usuario (Solo ROLE_ADMIN)
+ * Actualizar estado, datos o rol de usuario (Solo ROLE_ADMIN)
  */
 async function updateUserAdmin(req, res) {
   try {
     const id = Number(req.params.id);
-    const { isActive, role } = req.body;
+    const { fullName, phoneNumber, isActive, role } = req.body;
 
     try {
       const user = await User.findByPk(id, { include: [{ model: Role, as: 'role' }] });
@@ -336,6 +507,8 @@ async function updateUserAdmin(req, res) {
         return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
       }
 
+      if (fullName) user.fullName = String(fullName).trim();
+      if (phoneNumber !== undefined) user.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
       if (typeof isActive === 'boolean') user.isActive = isActive;
       if (role) {
         const targetRole = await Role.findOne({ where: { name: role } });
@@ -348,7 +521,7 @@ async function updateUserAdmin(req, res) {
         action: 'ADMIN_USER_UPDATED',
         resourceType: 'USER',
         resourceId: String(id),
-        details: { isActive, role }
+        details: { fullName, isActive, role }
       });
 
       return res.json({ success: true, message: 'Usuario actualizado en MySQL.' });
@@ -359,6 +532,8 @@ async function updateUserAdmin(req, res) {
       if (!user) {
         return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
       }
+      if (fullName) user.fullName = String(fullName).trim();
+      if (phoneNumber !== undefined) user.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
       if (typeof isActive === 'boolean') user.isActive = isActive;
       if (role) {
         user.role = role;
@@ -370,7 +545,7 @@ async function updateUserAdmin(req, res) {
         action: 'ADMIN_USER_UPDATED',
         resourceType: 'USER',
         resourceId: id,
-        details: { isActive, role }
+        details: { fullName, isActive, role }
       });
 
       return res.json({ success: true, message: 'Usuario actualizado (Modo Demo).' });
@@ -479,14 +654,19 @@ async function getDataDeletionRequests(req, res) {
 module.exports = {
   createPolicySchema,
   createRagSchema,
+  createAdminUserSchema,
   updateUserStatusSchema,
   getPolicies,
   createPolicy,
   publishPolicy,
   getRagDocuments,
   createRagDocument,
+  updateRagDocument,
+  deleteRagDocument,
   getAdminUsers,
+  createAdminUser,
   updateUserAdmin,
+  deleteAdminUser,
   getAuditLogs,
   getDataDeletionRequests
 };

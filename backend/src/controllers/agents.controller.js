@@ -261,6 +261,112 @@ async function getAgentsStatus(req, res) {
   }
 }
 
+async function updateCommunityAlert(req, res) {
+  try {
+    const id = Number(req.params.id);
+    const { title, description, severity, region, isActive } = req.body || {};
+    try {
+      const alert = await CommunityAlert.findByPk(id);
+      if (!alert) return res.status(404).json({ success: false, message: 'Alerta comunitaria no encontrada.' });
+      if (title) alert.title = String(title).trim();
+      if (description) alert.description = String(description).trim();
+      if (severity) alert.severity = String(severity).trim().toUpperCase();
+      if (region) alert.region = String(region).trim();
+      if (typeof isActive === 'boolean') alert.isActive = isActive;
+      await alert.save();
+      return res.json({ success: true, message: 'Alerta actualizada.', data: alert });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const alert = store.communityAlerts.find((a) => a.id === id);
+      if (!alert) return res.status(404).json({ success: false, message: 'Alerta comunitaria no encontrada.' });
+      if (title) alert.title = String(title).trim();
+      if (description) alert.description = String(description).trim();
+      if (severity) alert.severity = String(severity).trim().toUpperCase();
+      if (region) alert.region = String(region).trim();
+      if (typeof isActive === 'boolean') alert.isActive = isActive;
+      return res.json({ success: true, message: 'Alerta actualizada (Modo Demo).', data: alert });
+    }
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Error al actualizar alerta.', error: error.message });
+  }
+}
+
+async function deleteCommunityAlert(req, res) {
+  try {
+    const id = Number(req.params.id);
+    try {
+      const alert = await CommunityAlert.findByPk(id);
+      if (!alert) return res.status(404).json({ success: false, message: 'Alerta comunitaria no encontrada.' });
+      await alert.destroy();
+      return res.json({ success: true, message: 'Alerta comunitaria eliminada.' });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const idx = store.communityAlerts.findIndex((a) => a.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Alerta comunitaria no encontrada.' });
+      store.communityAlerts.splice(idx, 1);
+      return res.json({ success: true, message: 'Alerta comunitaria eliminada (Modo Demo).' });
+    }
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Error al eliminar alerta.', error: error.message });
+  }
+}
+
+async function createIoc(req, res) {
+  try {
+    const { iocType = 'DOMAIN', value, threatCategory = 'PHISHING', riskLevel = 'ALTO' } = req.body || {};
+    if (!value || !String(value).trim()) {
+      return res.status(400).json({ success: false, message: 'El valor del indicador (dominio, URL o teléfono) es obligatorio.' });
+    }
+    try {
+      const ioc = await ThreatIndicator.create({
+        iocType: String(iocType).toUpperCase(),
+        value: String(value).trim(),
+        threatCategory: String(threatCategory).toUpperCase(),
+        riskLevel: String(riskLevel).toUpperCase(),
+        occurrencesCount: 1,
+        status: 'ACTIVO'
+      });
+      return res.status(201).json({ success: true, message: 'Indicador IoC registrado.', data: ioc });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const ioc = {
+        id: nextId(store.iocs),
+        iocType: String(iocType).toUpperCase(),
+        value: String(value).trim(),
+        threatCategory: String(threatCategory).toUpperCase(),
+        riskLevel: String(riskLevel).toUpperCase(),
+        occurrencesCount: 1,
+        status: 'ACTIVO',
+        createdAt: new Date().toISOString()
+      };
+      store.iocs.unshift(ioc);
+      return res.status(201).json({ success: true, message: 'Indicador IoC registrado (Modo Demo).', data: ioc });
+    }
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Error registrando IoC.', error: error.message });
+  }
+}
+
+async function deleteIoc(req, res) {
+  try {
+    const id = Number(req.params.id);
+    try {
+      const ioc = await ThreatIndicator.findByPk(id);
+      if (!ioc) return res.status(404).json({ success: false, message: 'Indicador IoC no encontrado.' });
+      await ioc.destroy();
+      return res.json({ success: true, message: 'Indicador IoC eliminado.' });
+    } catch (dbErr) {
+      if (!isDbUnavailableError(dbErr)) throw dbErr;
+      const idx = store.iocs.findIndex((i) => i.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Indicador IoC no encontrado.' });
+      store.iocs.splice(idx, 1);
+      return res.json({ success: true, message: 'Indicador IoC eliminado (Modo Demo).' });
+    }
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Error eliminando IoC.', error: error.message });
+  }
+}
+
 module.exports = {
   chatSchema,
   createAlertSchema,
@@ -269,5 +375,9 @@ module.exports = {
   getCoachSimulation,
   getThreatIntelOverview,
   createCommunityAlert,
+  updateCommunityAlert,
+  deleteCommunityAlert,
+  createIoc,
+  deleteIoc,
   getAgentsStatus
 };

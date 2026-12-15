@@ -307,6 +307,79 @@ export default function AdminAcademyManager({ initialTab = 'courses' }) {
     }
   };
 
+  const handleDeleteModule = async (modId, title) => {
+    if (!window.confirm(`¿Eliminar el módulo "${title}" y sus lecciones?`)) return;
+    const res = await fetch(`/api/admin/academy/modules/${modId}`, { method: 'DELETE', headers: authHeaders() });
+    if (res.ok) {
+      notify('Módulo eliminado.');
+      await openBuilder(selectedCourse.id);
+      await loadAll();
+    } else {
+      notify('No se pudo eliminar el módulo.');
+    }
+  };
+
+  const handleRenameModule = async (mod) => {
+    const nextTitle = window.prompt('Nuevo nombre del módulo:', mod.title);
+    if (!nextTitle || !nextTitle.trim() || nextTitle.trim() === mod.title) return;
+    const res = await fetch(`/api/admin/academy/modules/${mod.id}`, {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ title: nextTitle.trim() }),
+    });
+    if (res.ok) {
+      notify('Módulo actualizado.');
+      await openBuilder(selectedCourse.id);
+    }
+  };
+
+  const handleDeleteLesson = async (lesId, title) => {
+    if (!window.confirm(`¿Eliminar la lección "${title}"?`)) return;
+    const res = await fetch(`/api/admin/academy/lessons/${lesId}`, { method: 'DELETE', headers: authHeaders() });
+    if (res.ok) {
+      notify('Lección eliminada.');
+      await openBuilder(selectedCourse.id);
+      await loadAll();
+    }
+  };
+
+  const handleRenameLesson = async (les) => {
+    const nextTitle = window.prompt('Nuevo título de la lección:', les.title);
+    if (!nextTitle || !nextTitle.trim() || nextTitle.trim() === les.title) return;
+    const res = await fetch(`/api/admin/academy/lessons/${les.id}`, {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ title: nextTitle.trim() }),
+    });
+    if (res.ok) {
+      notify('Lección actualizada.');
+      await openBuilder(selectedCourse.id);
+    }
+  };
+
+  const handleDeleteAssessment = async (assId, title) => {
+    if (!window.confirm(`¿Eliminar el quiz "${title}"?`)) return;
+    const res = await fetch(`/api/admin/academy/assessments/${assId}`, { method: 'DELETE', headers: authHeaders() });
+    if (res.ok) {
+      notify('Quiz eliminado.');
+      await openBuilder(selectedCourse.id);
+    }
+  };
+
+  const handleRenameAssessment = async (ass) => {
+    const nextTitle = window.prompt('Nuevo título del quiz:', ass.title);
+    if (!nextTitle || !nextTitle.trim() || nextTitle.trim() === ass.title) return;
+    const res = await fetch(`/api/admin/academy/assessments/${ass.id}`, {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ title: nextTitle.trim() }),
+    });
+    if (res.ok) {
+      notify('Quiz actualizado.');
+      await openBuilder(selectedCourse.id);
+    }
+  };
+
   const handleAddModule = async (e) => {
     e.preventDefault();
     if (!selectedCourse) return;
@@ -1143,24 +1216,40 @@ export default function AdminAcademyManager({ initialTab = 'courses' }) {
                   <div className="lg:col-span-7 space-y-3">
                     {(selectedCourse.modules || []).map((mod, idx) => (
                       <div key={mod.id} className="rounded-2xl bg-bg-card border border-border-card overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => setExpandedModules((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))}
-                          className="w-full p-4 flex items-center justify-between text-left"
-                        >
-                          <div className="flex items-center gap-2">
-                            {expandedModules[mod.id] ? <ChevronDown className="w-4 h-4 text-primary" /> : <ChevronRight className="w-4 h-4 text-text-muted" />}
-                            <span className="text-sm font-semibold text-text-main">Módulo {idx + 1}: {mod.title}</span>
+                        <div className="p-4 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedModules((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))}
+                            className="flex items-center gap-2 text-left min-w-0 flex-1"
+                          >
+                            {expandedModules[mod.id] ? <ChevronDown className="w-4 h-4 text-primary shrink-0" /> : <ChevronRight className="w-4 h-4 text-text-muted shrink-0" />}
+                            <span className="text-sm font-semibold text-text-main truncate">Módulo {idx + 1}: {mod.title}</span>
+                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[11px] font-mono text-text-muted mr-1">{(mod.lessons || []).length} lecc.</span>
+                            <button type="button" onClick={() => handleRenameModule(mod)} title="Editar módulo" className="p-1.5 rounded-lg border border-border-card text-text-muted hover:text-text-main hover:border-primary/40">
+                              <PenTool className="w-3 h-3" />
+                            </button>
+                            <button type="button" onClick={() => handleDeleteModule(mod.id, mod.title)} title="Eliminar módulo" className="p-1.5 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10">
+                              <Trash2 className="w-3 h-3" />
+                            </button>
                           </div>
-                          <span className="text-[11px] font-mono text-text-muted">{(mod.lessons || []).length} lecciones</span>
-                        </button>
+                        </div>
                         {expandedModules[mod.id] && (
                           <div className="px-4 pb-4 space-y-2 border-t border-border-card pt-3">
                             {(mod.lessons || []).map((les) => (
-                              <div key={les.id} className="p-3 rounded-xl bg-bg-main border border-border-card flex items-center justify-between text-xs">
-                                <div>
-                                  <p className="font-medium text-text-main">{les.title}</p>
+                              <div key={les.id} className="p-3 rounded-xl bg-bg-main border border-border-card flex items-center justify-between gap-2 text-xs">
+                                <div className="min-w-0">
+                                  <p className="font-medium text-text-main truncate">{les.title}</p>
                                   <p className="text-[10px] font-mono text-text-muted">{les.contentType} · {les.durationMinutes} min {les.videoUrl ? '· Video adjunto' : ''}</p>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button type="button" onClick={() => handleRenameLesson(les)} title="Editar lección" className="p-1 rounded-lg border border-border-card text-text-muted hover:text-text-main">
+                                    <PenTool className="w-3 h-3" />
+                                  </button>
+                                  <button type="button" onClick={() => handleDeleteLesson(les.id, les.title)} title="Eliminar lección" className="p-1 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10">
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
                                 </div>
                               </div>
                             ))}
@@ -1170,14 +1259,22 @@ export default function AdminAcademyManager({ initialTab = 'courses' }) {
                             {(selectedCourse.assessments || [])
                               .filter((a) => Number(a.moduleId) === Number(mod.id))
                               .map((q) => (
-                                <div key={q.id} className="p-3 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-between text-xs">
-                                  <div className="flex items-center gap-2">
+                                <div key={q.id} className="p-3 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-between gap-2 text-xs">
+                                  <div className="flex items-center gap-2 min-w-0">
                                     <FileQuestion className="w-3.5 h-3.5 text-primary shrink-0" />
-                                    <span className="font-medium text-text-main">{q.title}</span>
+                                    <span className="font-medium text-text-main truncate">{q.title}</span>
                                   </div>
-                                  <span className="text-[10px] font-mono text-primary">
-                                    Quiz · {(q.questions || []).length} preg. · {q.passingScore}%
-                                  </span>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span className="text-[10px] font-mono text-primary">
+                                      Quiz · {(q.questions || []).length} preg. · {q.passingScore}%
+                                    </span>
+                                    <button type="button" onClick={() => handleRenameAssessment(q)} title="Editar quiz" className="p-1 rounded-lg border border-primary/30 text-primary hover:bg-primary/20">
+                                      <PenTool className="w-3 h-3" />
+                                    </button>
+                                    <button type="button" onClick={() => handleDeleteAssessment(q.id, q.title)} title="Eliminar quiz" className="p-1 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10">
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
                                 </div>
                               ))}
                           </div>
