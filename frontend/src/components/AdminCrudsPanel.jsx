@@ -266,7 +266,13 @@ export function AdminUsersCrud() {
 export function AdminThreatsCrud() {
   const [alerts, setAlerts] = useState([]);
   const [iocs, setIocs] = useState([]);
-  const [alertForm, setAlertForm] = useState({ title: '', description: '', severity: 'ALTA', region: 'Costa Rica' });
+  const [alertForm, setAlertForm] = useState({
+    title: '',
+    category: 'PHISHING_BANCARIO',
+    description: '',
+    severity: 'CRITICA',
+    recommendedAction: 'No abrir enlaces ni entregar códigos; verificar por canales oficiales.',
+  });
   const [iocForm, setIocForm] = useState({ iocType: 'DOMAIN', value: '', threatCategory: 'PHISHING', riskLevel: 'ALTO' });
   const [editingAlertId, setEditingAlertId] = useState(null);
   const [alertDraft, setAlertDraft] = useState({});
@@ -300,7 +306,13 @@ export function AdminThreatsCrud() {
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.success) {
       notify('Alerta comunitaria publicada.');
-      setAlertForm({ title: '', description: '', severity: 'ALTA', region: 'Costa Rica' });
+      setAlertForm({
+        title: '',
+        category: 'PHISHING_BANCARIO',
+        description: '',
+        severity: 'CRITICA',
+        recommendedAction: 'No abrir enlaces ni entregar códigos; verificar por canales oficiales.',
+      });
       await loadData();
     } else {
       notify(data.message || 'Error publicando alerta.');
@@ -383,14 +395,20 @@ export function AdminThreatsCrud() {
             <input required minLength={5} placeholder="Título de la alerta (ej. Campaña SMS falsa Correos CR)" value={alertForm.title} onChange={(e) => setAlertForm({ ...alertForm, title: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main" />
             <textarea required minLength={10} rows={2} placeholder="Descripción y recomendación preventiva..." value={alertForm.description} onChange={(e) => setAlertForm({ ...alertForm, description: e.target.value })} className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main" />
             <div className="grid grid-cols-2 gap-2">
+              <select value={alertForm.category} onChange={(e) => setAlertForm({ ...alertForm, category: e.target.value })} className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main">
+                <option value="PHISHING_BANCARIO">Phishing bancario</option>
+                <option value="SINPE_MOVIL">SINPE Móvil</option>
+                <option value="LLAMADA_CARCELARIA">Llamada carcelaria</option>
+                <option value="FALSA_OFERTA">Falsa oferta</option>
+                <option value="ESTAFA_HACIENDA">Estafa Hacienda</option>
+              </select>
               <select value={alertForm.severity} onChange={(e) => setAlertForm({ ...alertForm, severity: e.target.value })} className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main">
                 <option value="CRITICA">Crítica</option>
-                <option value="ALTA">Alta</option>
-                <option value="MEDIA">Media</option>
-                <option value="BAJA">Baja</option>
+                <option value="MODERADA">Moderada</option>
+                <option value="INFORMATIVA">Informativa</option>
               </select>
-              <input value={alertForm.region} onChange={(e) => setAlertForm({ ...alertForm, region: e.target.value })} placeholder="Región" className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main" />
             </div>
+            <input required minLength={5} value={alertForm.recommendedAction} onChange={(e) => setAlertForm({ ...alertForm, recommendedAction: e.target.value })} placeholder="Acción recomendada" className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main" />
             <button type="submit" className="w-full py-2 rounded-xl bg-primary text-white text-xs font-medium">Publicar alerta</button>
           </form>
 
@@ -684,7 +702,7 @@ export function AdminReportsCrud() {
                   >
                     <option value="RECIBIDO">RECIBIDO</option>
                     <option value="EN_REVISION">EN_REVISION</option>
-                    <option value="VERIFICADO">VERIFICADO</option>
+                    <option value="CONFIRMADO">CONFIRMADO</option>
                     <option value="DESCARTADO">DESCARTADO</option>
                   </select>
                 </td>

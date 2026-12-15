@@ -4,6 +4,7 @@
 
 const { redactPII } = require('../../utils/piiRedactor');
 const { askOpenRouterJson } = require('../openRouterService');
+const { analyzeLink } = require('./linkGuard');
 
 async function analyzeMail({ from, subject, body, headers }) {
   const cleanBody = redactPII(body || '');
@@ -80,7 +81,11 @@ async function analyzeMail({ from, subject, body, headers }) {
     { word: /(embargo|hacienda|multa\s+oij|citaci[oó]n\s+judicial|factura\s+pendiente|cobro\s+judicial)/i, weight: 35, label: 'Suplantación o amenaza legal/tributaria (Hacienda / OIJ)' },
     { word: /(paquete|encomienda|correos?\s+de\s+costa\s+rica|aduana).*(link|enlace|pagar|ingresa|reclamar|retenido)/i, weight: 40, label: 'Posible phishing de falsa paquetería o aduanas' },
     { word: /(oferta.*entrevista|firmar.*(papel|documento|contrato).*entrevista|entrevista.*(firmar|pagar|depositar))/i, weight: 40, label: 'Posible estafa de oferta laboral falsa: exigir firma de documentos o pagos previos antes de una entrevista presencial' },
-    { word: /(firmar.*firma digital|descargar.*contrato|env[ií]e.*c[eé]dula.*entrevista)/i, weight: 35, label: 'Solicitud riesgosa de firma o datos personales antes de validar la empresa' }
+    { word: /(firmar.*firma digital|descargar.*contrato|env[ií]e.*c[eé]dula.*entrevista)/i, weight: 35, label: 'Solicitud riesgosa de firma o datos personales antes de validar la empresa' },
+    { word: /(pago\s+(fue\s+)?rechazado|actuali(ce|za)\s+(su|tu)\s+m[eé]todo\s+de\s+pago|cancelaci[oó]n\s+de\s+(su|tu)\s+(membres[ií]a|suscripci[oó]n)|renovar\s+suscripci[oó]n)/i, weight: 45, label: 'Phishing de facturación falsa (pago rechazado o cancelación de suscripción)' },
+    { word: /(actividad\s+inusual|confirme\s+su\s+identidad|validar?\s+(su|tu)\s+cuenta|buz[oó]n.*(capacidad|lleno|99%|98%)|evitar\s+(perder|el\s+cierre))/i, weight: 45, label: 'Phishing de verificación de identidad o alerta falsa de buzón/cuenta' },
+    { word: /(felicidades|ha\s+sido\s+seleccionado|ganador|donaci[oó]n\s+internacional|herencia|loter[ií]a).*(usd|d[oó]lares|\$\s?\d|transferencia|cuenta|reclamar|premio)/i, weight: 55, label: 'Estafa de falso premio, donación internacional o herencia solicitando datos bancarios' },
+    { word: /(haciendo\s+clic\s+aqu[ií]|haz\s+clic\s+aqu[ií]|ingrese\s+en\s+https?:\/\/|responda\s+con\s+su\s+nombre.*cuenta)/i, weight: 30, label: 'Llamado a la acción sospechoso para capturar datos o abrir enlace externo' }
   ];
 
   const fullText = `${cleanSubject} ${cleanBody}`;
@@ -90,6 +95,24 @@ async function analyzeMail({ from, subject, body, headers }) {
       findings.push(item.label);
     }
   });
+
+  // 3B. Escaneo cruzado automático de cualquier URL embebida dentro del correo (LinkGuard)
+  const embeddedUrls = (String(body || '').match(/https?:\/\/[^\s<>"')]+/gi) || []).slice(0, 3);
+  for (const rawEmbeddedUrl of embeddedUrls) {
+    const cleanUrl = rawEmbeddedUrl.replace(/[.,;!?]+$/, '');
+    try {
+      const linkRes = await analyzeLink({ url: cleanUrl });
+      if (linkRes && linkRes.riskScore > 0) {
+        riskScore = Math.max(riskScore, linkRes.riskScore);
+        (linkRes.findings || []).forEach((f) => {
+          const tagged = `[Enlace en correo] ${f}`;
+          if (!findings.includes(tagged)) findings.push(tagged);
+        });
+      }
+    } catch {
+      // No bloquear el análisis principal si falla un enlace secundario
+    }
+  }
 
   // 4. Análisis forense semántico con OpenRouter (OPENROUTER_TEXT_MODEL)
   let provider = 'Motor Heurístico CR';

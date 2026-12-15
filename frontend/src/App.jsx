@@ -310,13 +310,14 @@ export default function App() {
       : [])
   ];
 
-  // Submenú de los 8 Agentes IA (con icono propio)
+  // Submenú de los 9 Agentes IA (con icono propio)
   const agentTabs = [
     { id: '23 MailGuard', label: 'MailGuard', icon: Mail },
     { id: '24 LinkGuard', label: 'LinkGuard', icon: Globe },
     { id: '25 ScamGuard', label: 'ScamGuard', icon: MessagesSquare },
     { id: '26 VisionGuard', label: 'VisionGuard', icon: Receipt },
     { id: '27 OfferGuard', label: 'OfferGuard', icon: Briefcase },
+    { id: '36 CallGuard', label: 'CallGuard', icon: Smartphone },
     { id: '28 SafeAssistant', label: 'SafeAssistant', icon: LifeBuoy },
     { id: '29 SafeCoach', label: 'SafeCoach', icon: Compass },
     { id: '30 ThreatIntel', label: 'ThreatIntel', icon: Radar }
@@ -989,6 +990,7 @@ export default function App() {
         if (codeName.includes('mail')) type = 'EMAIL';
         else if (codeName.includes('link')) type = 'URL';
         else if (codeName.includes('offer')) type = 'JOB_OFFER';
+        else if (codeName.includes('call')) type = 'CALL_REPORT';
 
         const extra = {};
         if (type === 'EMAIL') {
@@ -3934,8 +3936,8 @@ export default function App() {
                 </div>
               )}
 
-              {/* ---------------- 23-27 AGENTES ESCÁNER (MailGuard, LinkGuard, ScamGuard, VisionGuard, OfferGuard) ---------------- */}
-              {['23 MailGuard', '24 LinkGuard', '25 ScamGuard', '26 VisionGuard', '27 OfferGuard'].includes(activeScreen) && (
+              {/* ---------------- 23-27 & 36 AGENTES ESCÁNER (MailGuard, LinkGuard, ScamGuard, VisionGuard, OfferGuard, CallGuard) ---------------- */}
+              {['23 MailGuard', '24 LinkGuard', '25 ScamGuard', '26 VisionGuard', '27 OfferGuard', '36 CallGuard'].includes(activeScreen) && (
                 <div className="space-y-6 max-w-3xl mx-auto">
                   <div className="flex items-center justify-between">
                     <div>

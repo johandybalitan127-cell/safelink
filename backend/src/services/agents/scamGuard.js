@@ -4,6 +4,7 @@
 
 const { redactPII } = require('../../utils/piiRedactor');
 const { askOpenRouterJson } = require('../openRouterService');
+const { analyzeLink } = require('./linkGuard');
 
 async function analyzeScamText({ messageText, channel = 'WHATSAPP' }) {
   const cleanText = redactPII(messageText || '').trim();
@@ -70,6 +71,26 @@ async function analyzeScamText({ messageText, channel = 'WHATSAPP' }) {
       regex: /(cuenta\s+(bloqueada|suspendida|restringida)|verificar\s+tu\s+(identidad|cuenta)|actualiza\s+tus\s+datos|bcr|banco\s+nacional|bac\s+credomatic|banco\s+popular|scotiabank).*(link|enlace|urgente|24\s+horas|aqu[ií]|ingresa)/i,
       score: 45,
       desc: 'Suplantación bancaria o de servicios con urgencia artificial para capturar credenciales.'
+    },
+    {
+      regex: /(hola\s+(mam[aá]|pap[aá]|t[ií][ao]|abuel[ao])|se\s+me\s+(cay[oó]|da[nñ][oó]|rob[oó])\s+el\s+(cel|celular|tel[eé]fono)|este\s+es\s+mi\s+n[uú]mero\s+nuevo).*(transferencia|sinpe|plata|dinero|emergencia|pasar|pasarme|favor|devuelvo|\d+\s*mil)/i,
+      score: 65,
+      desc: 'Estafa clásica de "familiar con número nuevo" solicitando transferencia o SINPE urgente.'
+    },
+    {
+      regex: /(reclutador[a]?|recursos\s+humanos|trabajo\s+remoto).*(tiktok|amazon|youtube|likes|me\s+gusta|d[oó]lares?\s+diarios?|desde\s+tu\s+celular)/i,
+      score: 55,
+      desc: 'Estafa de falsa oferta laboral por WhatsApp (click-farm de likes en TikTok, YouTube o Amazon).'
+    },
+    {
+      regex: /(invierte|inversi[oó]n|trading|cripto|bitcoin).*(duplica|garantizado|sin\s+riesgo|48\s+horas|24\s+horas|cupos\s+limitados|rendimiento)/i,
+      score: 60,
+      desc: 'Posible estafa financiera de inversión o trading cripto con ganancias garantizadas sin riesgo.'
+    },
+    {
+      regex: /(peaje|multa|marchamo|cosevi|recargos?).*(pago\s+pendiente|ingresando|enlace|link|https?:\/\/|pagar)/i,
+      score: 50,
+      desc: 'Posible smishing de falso cobro de peaje, multa o marchamo con enlace fraudulento.'
     }
   ];
 
@@ -79,6 +100,24 @@ async function analyzeScamText({ messageText, channel = 'WHATSAPP' }) {
       findings.push(pattern.desc);
     }
   });
+
+  // Escaneo cruzado de URLs embebidas dentro del mensaje (LinkGuard)
+  const embeddedUrls = (String(messageText || '').match(/https?:\/\/[^\s<>"')]+/gi) || []).slice(0, 3);
+  for (const rawEmbeddedUrl of embeddedUrls) {
+    const cleanUrl = rawEmbeddedUrl.replace(/[.,;!?]+$/, '');
+    try {
+      const linkRes = await analyzeLink({ url: cleanUrl });
+      if (linkRes && linkRes.riskScore > 0) {
+        riskScore = Math.max(riskScore, linkRes.riskScore);
+        (linkRes.findings || []).forEach((f) => {
+          const tagged = `[Enlace en mensaje] ${f}`;
+          if (!findings.includes(tagged)) findings.push(tagged);
+        });
+      }
+    } catch {
+      // Continuar si un enlace secundario falla
+    }
+  }
 
   // Análisis semántico con OpenRouter (OPENROUTER_TEXT_MODEL)
   let provider = 'Motor Heurístico CR';

@@ -27,24 +27,24 @@ async function analyzeJobOffer({ offerText, companyName }) {
   // Modus operandi frecuentes en reclutamiento fraudulento en Costa Rica
   const offerRedFlags = [
     {
-      regex: /(pago en d[oó]lares diarios|gane de \$?\d+.*por d[ií]a|ingresos? f[aá]ciles?|sin experiencia previa)/i,
+      regex: /(pago en d[oó]lares diarios|gan[ae]s?\s+(de\s+)?\$?\d+.*(por\s+d[ií]a|al\s+d[ií]a|diarios)|ingresos? f[aá]ciles?|sin experiencia( previa)?)/i,
       score: 35,
-      desc: 'Salario o retribución económica inverosímil para tareas sencillas no calificadas.'
+      desc: 'Salario o retribución económica inverosímil para tareas sencillas sin experiencia.'
     },
     {
-      regex: /(dar likes a videos|evaluar productos de amazon|calificar hoteles|misiones prepagadas)/i,
+      regex: /(dar\s+(likes?|me\s+gusta)\s+a\s+videos?|rese[nñ]as?\s+en\s+google\s+maps|evaluar productos de amazon|calificar hoteles|misiones prepagadas|tiktok|youtube)/i,
       score: 45,
       desc: 'Esquema de tareas fraudulentas (Click-farm scam) que exige depósitos para "desbloquear comisiones acumuladas".'
     },
     {
-      regex: /(comprar equipo de trabajo|dep[oó]sito.*ex[aá]menes m[eé]dicos|pago de uniforme previo|inversi[oó]n inicial|dep[oó]sito previo)/i,
-      score: 50,
-      desc: 'Violación laboral y estafa: exigencia de pagos adelantados a la persona candidata antes de iniciar labores.'
+      regex: /(comprar equipo de trabajo|dep[oó]sito.*ex[aá]menes m[eé]dicos|pago de uniforme previo|inversi[oó]n inicial|dep[oó]sito previo|(debe\s+)?depositar.*(sinpe|colones|d[oó]lares|activar|uniforme|plataforma|capacitaci[oó]n))/i,
+      score: 55,
+      desc: 'Violación laboral y estafa: exigencia de pagos o depósitos previos por SINPE a la persona candidata antes de iniciar labores.'
     },
     {
-      regex: /(telegram|contacto exclusivamente por whatsapp|sin entrevista formal)/i,
-      score: 25,
-      desc: 'Canales informales de contratación que evitan correos corporativos y registros patronales en la CCSS.'
+      regex: /(telegram|contacto (solo|exclusivamente) por (whatsapp|telegram)|sin entrevista formal)/i,
+      score: 30,
+      desc: 'Canales informales de contratación (Telegram/WhatsApp) que evitan correos corporativos y registros patronales en la CCSS.'
     },
     {
       regex: /(rentabilidad garantizada|duplica tu inversi[oó]n|cripto.*sin riesgo)/i,
@@ -89,7 +89,7 @@ Responde SOLO en JSON válido: {"riskScore": 0-100, "findings": ["indicio 1"], "
   }
 
   riskScore = Math.min(100, riskScore);
-  const verdict = riskScore > 60 ? 'ALTO_RIESGO' : (riskScore > 25 ? 'POSIBLE_RIESGO' : 'SEGURO');
+  const verdict = riskScore >= 60 ? 'ALTO_RIESGO' : (riskScore >= 25 ? 'POSIBLE_RIESGO' : 'SEGURO');
 
   return {
     agent: 'offerGuard',

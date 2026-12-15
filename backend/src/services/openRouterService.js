@@ -8,7 +8,9 @@ const OpenAI = require('openai');
 const { redactPII } = require('../utils/piiRedactor');
 
 const DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
+const DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 const DEFAULT_TEXT_MODEL = 'google/gemma-4-31b-it:free';
+const DEFAULT_DEEPSEEK_MODEL = 'deepseek-flash';
 const DEFAULT_VISION_MODEL = 'nvidia/nemotron-3.5-super-vl:free';
 // Modelo con entrada de audio (input_audio). Verifique en su cuenta de OpenRouter que el modelo esté disponible.
 const DEFAULT_AUDIO_MODEL = 'google/gemini-2.5-flash';
@@ -22,11 +24,21 @@ function setOpenRouterClientFactory(factory) {
   customClientFactory = factory;
 }
 
+function isUsingDeepSeekFallback() {
+  return !(process.env.OPENROUTER_API_KEY || '').trim() && Boolean((process.env.DEEPSEEK_API_KEY || '').trim());
+}
+
 function getBaseUrl() {
+  if (isUsingDeepSeekFallback()) {
+    return (process.env.DEEPSEEK_BASE_URL || DEFAULT_DEEPSEEK_BASE_URL).trim();
+  }
   return (process.env.OPENROUTER_BASE_URL || DEFAULT_BASE_URL).trim();
 }
 
 function getTextModel() {
+  if (isUsingDeepSeekFallback()) {
+    return (process.env.DEEPSEEK_MODEL || DEFAULT_DEEPSEEK_MODEL).trim();
+  }
   return (process.env.OPENROUTER_TEXT_MODEL || process.env.OPENROUTER_MODEL || DEFAULT_TEXT_MODEL).trim();
 }
 
@@ -39,21 +51,27 @@ function getAudioModel() {
 }
 
 function createClient(timeoutMs = 20000) {
-  const apiKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const openRouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const deepSeekKey = (process.env.DEEPSEEK_API_KEY || '').trim();
+  const apiKey = openRouterKey || deepSeekKey;
   if (!apiKey) return null;
 
+  const baseURL = getBaseUrl();
+
   if (customClientFactory) {
-    return customClientFactory({ apiKey, baseURL: getBaseUrl(), timeout: timeoutMs });
+    return customClientFactory({ apiKey, baseURL, timeout: timeoutMs });
   }
 
   return new OpenAI({
     apiKey,
-    baseURL: getBaseUrl(),
+    baseURL,
     timeout: timeoutMs,
-    defaultHeaders: {
-      'HTTP-Referer': process.env.CLIENT_URL || 'http://localhost:5173',
-      'X-Title': 'SafeLink AI Costa Rica'
-    }
+    defaultHeaders: openRouterKey
+      ? {
+          'HTTP-Referer': process.env.CLIENT_URL || 'http://localhost:5173',
+          'X-Title': 'SafeLink AI Costa Rica'
+        }
+      : undefined
   });
 }
 
@@ -125,10 +143,13 @@ async function askOpenRouter({
     { role: 'user', content: safeUserPrompt }
   ];
 
-  // Reintento automático con el router oficial `openrouter/free` si el modelo gratuito primario devuelve 429/503/404
-  const candidateModels = resolvedModel === 'openrouter/free'
-    ? [resolvedModel]
-    : [resolvedModel, 'openrouter/free'];
+  // Reintento automático: en DeepSeek usar deepseek-flash / deepseek-chat; en OpenRouter usar openrouter/free
+  const deepSeekMode = isUsingDeepSeekFallback();
+  const candidateModels = deepSeekMode
+    ? [...new Set([resolvedModel, 'deepseek-flash', 'deepseek-chat'])]
+    : (resolvedModel === 'openrouter/free'
+      ? [resolvedModel]
+      : [resolvedModel, 'openrouter/free']);
 
   let lastError = '';
   for (const currentModel of candidateModels) {

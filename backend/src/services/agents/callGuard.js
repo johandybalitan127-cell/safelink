@@ -33,13 +33,18 @@ const CALL_PATTERNS = [
     desc: 'Solicitud de pago o transferencia inmediata como fianza o garantía.'
   },
   {
-    regex: /(c[oó]digo|token|otp|clave din[aá]mica|\bpin\b|contrase[nñ]a)/i,
-    score: 40,
-    desc: 'Solicitud de códigos, tokens, OTP o claves durante la llamada.'
+    regex: /(codigo|6\s*digitos|token|otp|clave dinamica|\bpin\b|contrasena|sms)/i,
+    score: 45,
+    desc: 'Solicitud de códigos de 6 dígitos, SMS, tokens, OTP o claves durante la llamada.'
+  },
+  {
+    regex: /(compra sospechosa|cargo no reconocido|seguridad del banco|departamento de fraudes|bloqueo preventivo)/i,
+    score: 35,
+    desc: 'Pretexto clásico de falso funcionario de "seguridad del banco" reportando compras sospechosas.'
   },
   {
     regex: /(hacienda|\bbac\b|bncr|\bbcr\b|firma digital|contador|banco)/i,
-    score: 10,
+    score: 15,
     desc: 'Mención de entidad financiera o fiscal (posible suplantación).'
   },
   {
@@ -55,10 +60,13 @@ Señales de alerta: suplantación de OIJ, Fiscalía, Hacienda o bancos; llamadas
 Responde SOLO en JSON válido: {"transcript": "transcripción o descripción breve y sanitizada", "riskScore": 0-100, "findings": ["indicador 1"], "recommendation": "orientación preventiva clara, sin causar pánico"}.`;
 
 function scoreTranscript(transcript) {
+  const normalized = String(transcript || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
   const findings = [];
   let riskScore = 0;
   CALL_PATTERNS.forEach((pattern) => {
-    if (pattern.regex.test(transcript)) {
+    if (pattern.regex.test(transcript) || pattern.regex.test(normalized)) {
       riskScore += pattern.score;
       findings.push(pattern.desc);
     }

@@ -252,7 +252,8 @@ async function getAgentsStatus(req, res) {
 
     res.json({
       success: true,
-      openRouterConfigured: Boolean((process.env.OPENROUTER_API_KEY || '').trim()),
+      openRouterConfigured: Boolean((process.env.OPENROUTER_API_KEY || '').trim() || (process.env.DEEPSEEK_API_KEY || '').trim()),
+      aiProvider: (process.env.OPENROUTER_API_KEY || '').trim() ? 'OpenRouter' : ((process.env.DEEPSEEK_API_KEY || '').trim() ? 'DeepSeek AI' : 'Heurístico Local'),
       total: data.length,
       data
     });
@@ -318,7 +319,7 @@ async function createIoc(req, res) {
       return res.status(400).json({ success: false, message: 'El valor del indicador (dominio, URL o teléfono) es obligatorio.' });
     }
     try {
-      const ioc = await ThreatIndicator.create({
+      const ioc = await IocIndicator.create({
         iocType: String(iocType).toUpperCase(),
         value: String(value).trim(),
         threatCategory: String(threatCategory).toUpperCase(),
@@ -351,7 +352,7 @@ async function deleteIoc(req, res) {
   try {
     const id = Number(req.params.id);
     try {
-      const ioc = await ThreatIndicator.findByPk(id);
+      const ioc = await IocIndicator.findByPk(id);
       if (!ioc) return res.status(404).json({ success: false, message: 'Indicador IoC no encontrado.' });
       await ioc.destroy();
       return res.json({ success: true, message: 'Indicador IoC eliminado.' });

@@ -58,17 +58,25 @@ async function analyzeLink({ url }) {
     findings.push(rdapResult.evidence);
   }
 
-  // 3. Detección de caracteres homógrafos y Typosquatting bancario de Costa Rica (solo sobre hostname real)
+  // 3. Detección de caracteres homógrafos, acortadores, TLDs abusados y suplantación de marcas CR/globales
   const officialDomains = [
     'baccredomatic.com', 'bncr.fi.cr', 'bancobcr.com', 'bancopopular.fi.cr',
-    'hacienda.go.cr', 'ccss.sa.cr', 'oij.go.cr', 'kolbi.cr',
-    'libertycr.com', 'bccr.fi.cr', 'davivienda.cr', 'scotiabankcr.com'
+    'hacienda.go.cr', 'ccss.sa.cr', 'oij.go.cr', 'kolbi.cr', 'correos.go.cr',
+    'libertycr.com', 'bccr.fi.cr', 'davivienda.cr', 'scotiabankcr.com',
+    'promerica.fi.cr', 'lafise.com', 'ice.go.cr', 'aya.go.cr', 'cnfl.go.cr',
+    'mopt.go.cr', 'cosevi.go.cr', 'ins-cr.com',
+    'netflix.com', 'paypal.com', 'amazon.com', 'microsoft.com', 'live.com',
+    'outlook.com', 'office.com', 'apple.com', 'icloud.com', 'google.com',
+    'whatsapp.com', 'wa.me', 'instagram.com', 'facebook.com', 'meta.com',
+    'dhl.com', 'fedex.com', 'spotify.com', 'uber.com', 'temu.com', 'binance.com'
   ];
 
   let hostname = '';
+  let pathname = '';
   try {
     const parsed = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
     hostname = parsed.hostname.toLowerCase();
+    pathname = (parsed.pathname || '').toLowerCase();
   } catch {
     hostname = rawUrl.toLowerCase().split('/')[0];
   }
@@ -82,30 +90,65 @@ async function analyzeLink({ url }) {
     findings.push('Dominio con codificación Punycode (posible ataque de caracteres homógrafos IDN).');
   }
 
+  const shortenerDomains = [
+    'bit.ly', 'tinyurl.com', 't.co', 'cutt.ly', 'shorturl.at',
+    'rebrand.ly', 'is.gd', 'ow.ly', 'rb.gy', 'goo.gl', 'tiny.cc'
+  ];
+  if (shortenerDomains.some((s) => hostname === s || hostname.endsWith(`.${s}`))) {
+    riskScore += 30;
+    findings.push(`Enlace acortado (${hostname}): oculta el dominio real de destino, técnica común en campañas de phishing.`);
+  }
+
   if (!isOfficialDomain) {
     const brandRules = [
-      { label: 'bac', regex: /(^|[.-])bac([.-]|$)|baccredomatic|baccr/i },
-      { label: 'bancobcr', regex: /bancobcr|bcr-?(seguridad|virtual|login)/i },
-      { label: 'bncr', regex: /bncr|banconacional/i },
-      { label: 'popular', regex: /bancopopular|(^|[.-])popular([.-]|$)/i },
-      { label: 'kolbi', regex: /kolbi/i },
-      { label: 'liberty', regex: /libertycr|liberty-?(cr|factura|pago)/i },
-      { label: 'hacienda', regex: /hacienda/i },
-      { label: 'ccss', regex: /(^|[.-])ccss([.-]|$)/i },
-      { label: 'sinpe', regex: /sinpe/i },
-      { label: 'oij', regex: /(^|[.-])oij([.-]|$)/i }
+      // Entidades financieras y estatales de Costa Rica
+      { label: 'BAC Credomatic', regex: /(^|[.-])bac([.-]|$)|baccredomatic|baccr/i },
+      { label: 'Banco de Costa Rica (BCR)', regex: /bancobcr|(^|[.-])bcr([.-]|$)/i },
+      { label: 'Banco Nacional (BNCR)', regex: /bncr|banconacional/i },
+      { label: 'Banco Popular', regex: /bancopopular|(^|[.-])popular([.-]|$)/i },
+      { label: 'Promerica / Davivienda / Scotiabank', regex: /promerica|davivienda|scotiabank|lafise/i },
+      { label: 'Kölbi / Liberty / ICE', regex: /kolbi|libertycr|liberty-?(cr|factura|pago)/i },
+      { label: 'Ministerio de Hacienda', regex: /hacienda/i },
+      { label: 'CCSS', regex: /(^|[.-])ccss([.-]|$)/i },
+      { label: 'SINPE Móvil', regex: /sinpe/i },
+      { label: 'OIJ', regex: /(^|[.-])oij([.-]|$)/i },
+      { label: 'Correos de Costa Rica / Paquetería', regex: /correos|paquete|encomienda|aduana/i },
+      { label: 'Peajes / Marchamo / COSEVI', regex: /peaje|marchamo|cosevi|multa/i },
+      // Marcas globales frecuentemente suplantadas en Costa Rica
+      { label: 'Netflix', regex: /netflix/i },
+      { label: 'PayPal', regex: /paypal/i },
+      { label: 'Amazon', regex: /amazon/i },
+      { label: 'Microsoft / Outlook', regex: /microsoft|outlook|office365|onedrive/i },
+      { label: 'Apple / iCloud', regex: /apple|icloud/i },
+      { label: 'Google / Gmail', regex: /google|gmail/i },
+      { label: 'WhatsApp', regex: /whatsapp/i },
+      { label: 'Instagram / Facebook / Meta', regex: /instagram|facebook|(^|[.-])meta([.-]|$)/i },
+      { label: 'DHL / FedEx', regex: /(^|[.-])dhl([.-]|$)|fedex/i },
+      { label: 'Binance / Cripto', regex: /binance|coinbase|crypto-?wallet/i }
     ];
 
     brandRules.forEach((rule) => {
       if (rule.regex.test(hostname)) {
-        riskScore += 35;
-        findings.push(`Uso de palabra clave institucional ("${rule.label}") en un dominio ("${hostname}") que no pertenece a los registros oficiales de Costa Rica.`);
+        riskScore += 45;
+        findings.push(`Suplantación de marca/entidad ("${rule.label}") en un dominio no oficial ("${hostname}").`);
       }
     });
 
-    if (/\.(xyz|top|club|info|click|tk|ml)$/i.test(hostname) && riskScore > 0) {
-      riskScore += 15;
-      findings.push('El dominio utiliza un TLD de alto riesgo frecuentemente asociado a campañas de phishing.');
+    if (/\.(xyz|top|club|info|click|tk|ml|ga|cf|gq|work|site|online|buzz|vip|icu|loan|win|support|live)$/i.test(hostname)) {
+      riskScore += 30;
+      findings.push(`El dominio ("${hostname}") utiliza una extensión (TLD) frecuentemente abusada en campañas de phishing y estafas.`);
+    }
+
+    const hyphenCount = (hostname.match(/-/g) || []).length;
+    if (hyphenCount >= 2) {
+      riskScore += 20;
+      findings.push(`Dominio con múltiples guiones ("${hostname}"), patrón característico de sitios clonados.`);
+    }
+
+    const phishingActionRx = /(login|signin|verify|verific|actualiz|update|billing|pago|pagar|pay|reclamar|premio|ganador|soporte|security|seguridad|codigo|token|auth|account|cuenta|suspend|bloque|confirm|identity|identidad)/i;
+    if (phishingActionRx.test(hostname) || phishingActionRx.test(pathname)) {
+      riskScore += 25;
+      findings.push('La dirección incluye términos de captura de credenciales, pagos o verificación urgente en un dominio no oficial.');
     }
   }
 
