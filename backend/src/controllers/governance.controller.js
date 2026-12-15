@@ -21,7 +21,13 @@ const createRagSchema = z.object({
 const createAdminUserSchema = z.object({
   fullName: z.string().min(3, 'Nombre completo requerido (mínimo 3 caracteres)'),
   email: z.string().email('Correo electrónico inválido'),
-  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
+  password: z
+    .string()
+    .min(8, 'La contraseña debe tener al menos 8 caracteres.')
+    .regex(/[A-Z]/, 'La contraseña debe incluir al menos una letra mayúscula.')
+    .regex(/[a-z]/, 'La contraseña debe incluir al menos una letra minúscula.')
+    .regex(/[0-9]/, 'La contraseña debe incluir al menos un número.')
+    .regex(/[^A-Za-z0-9\s]/, 'La contraseña debe incluir al menos un signo especial (ej. ! @ # $ % _ -).'),
   phoneNumber: z.string().max(25).optional().nullable(),
   role: z.enum(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST', 'ROLE_USER', 'ROLE_AUDITOR']).default('ROLE_USER'),
   gender: z.enum(['M', 'F', 'O']).optional()

@@ -8,11 +8,20 @@ const { dispatchWorkflow } = require('../services/n8nService');
 
 const BCRYPT_SALT_ROUNDS = 12;
 
+// Validador reutilizable de contraseña segura (mayúscula, minúscula, número y signo especial)
+const strongPasswordSchema = z
+  .string()
+  .min(8, 'La contraseña debe tener al menos 8 caracteres.')
+  .regex(/[A-Z]/, 'La contraseña debe incluir al menos una letra mayúscula (A-Z).')
+  .regex(/[a-z]/, 'La contraseña debe incluir al menos una letra minúscula (a-z).')
+  .regex(/[0-9]/, 'La contraseña debe incluir al menos un número (0-9).')
+  .regex(/[^A-Za-z0-9\s]/, 'La contraseña debe incluir al menos un signo o carácter especial (ej. ! @ # $ % _ -).');
+
 // Esquemas de validación Zod
 const registerSchema = z.object({
   fullName: z.string().min(3, 'Nombre completo requerido (mínimo 3 caracteres)'),
   email: z.string().email('Correo electrónico inválido'),
-  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
+  password: strongPasswordSchema,
   phoneNumber: z.string().optional(),
   gender: z.enum(['M', 'F', 'O']).optional()
 });
@@ -33,7 +42,7 @@ const recoverPasswordSchema = z.object({
 
 const resetPasswordSchema = z.object({
   resetToken: z.string().min(10, 'Token de recuperación inválido'),
-  newPassword: z.string().min(8, 'La nueva contraseña debe tener al menos 8 caracteres')
+  newPassword: strongPasswordSchema
 });
 
 /**

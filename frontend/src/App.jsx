@@ -9,7 +9,7 @@ import {
   LayoutDashboard, ScanSearch, Radar, Landmark, Clock, BellRing, BookOpen,
   PlayCircle, Flag, HeartHandshake, UserCircle2, SlidersHorizontal, FolderKanban,
   ClipboardCheck, UserX, Fingerprint, BarChart3, Award, Globe, MessagesSquare,
-  Receipt, LifeBuoy, Lightbulb, MessageCircle, ChevronDown, Cloud
+  Receipt, LifeBuoy, Lightbulb, MessageCircle, ChevronDown, Cloud, EyeOff
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
@@ -135,6 +135,7 @@ export default function App() {
   const [regPhone, setRegPhone] = useState('');
   const [regGender, setRegGender] = useState('');
   const [regPass, setRegPass] = useState('');
+  const [showRegPass, setShowRegPass] = useState(false);
   const [regTerms, setRegTerms] = useState(true);
   const [regLoading, setRegLoading] = useState(false);
   const [regMsg, setRegMsg] = useState({ text: '', isError: false });
@@ -848,6 +849,20 @@ export default function App() {
     return `¡${word}${firstName ? `, ${firstName}` : ''}!`;
   };
 
+  // Evaluación en vivo de seguridad de contraseña (registro de cuentas nuevas)
+  const getPasswordChecks = (pwd = '') => {
+    const checks = {
+      minLength: pwd.length >= 8,
+      hasUpper: /[A-Z]/.test(pwd),
+      hasLower: /[a-z]/.test(pwd),
+      hasNumber: /[0-9]/.test(pwd),
+      hasSymbol: /[^A-Za-z0-9\s]/.test(pwd),
+    };
+    const score = Object.values(checks).filter(Boolean).length;
+    const isStrong = score === 5;
+    return { ...checks, score, isStrong };
+  };
+
   // Handler Registro real (RF-01)
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -856,8 +871,25 @@ export default function App() {
       setRegMsg({ text: 'Debe aceptar las políticas de privacidad y términos bajo la Ley 8968.', isError: true });
       return;
     }
-    if (regPass.length < 8) {
+    const pwdCheck = getPasswordChecks(regPass);
+    if (!pwdCheck.minLength) {
       setRegMsg({ text: 'La contraseña debe tener al menos 8 caracteres.', isError: true });
+      return;
+    }
+    if (!pwdCheck.hasUpper) {
+      setRegMsg({ text: 'La contraseña debe incluir al menos una letra mayúscula (A-Z).', isError: true });
+      return;
+    }
+    if (!pwdCheck.hasLower) {
+      setRegMsg({ text: 'La contraseña debe incluir al menos una letra minúscula (a-z).', isError: true });
+      return;
+    }
+    if (!pwdCheck.hasNumber) {
+      setRegMsg({ text: 'La contraseña debe incluir al menos un número (0-9).', isError: true });
+      return;
+    }
+    if (!pwdCheck.hasSymbol) {
+      setRegMsg({ text: 'La contraseña debe incluir al menos un signo especial (ej. ! @ # $ % _ -).', isError: true });
       return;
     }
     setRegLoading(true);
@@ -890,7 +922,8 @@ export default function App() {
           setActiveScreen('01 Login');
         }
       } else {
-        setRegMsg({ text: data.message || 'No se pudo completar el registro.', isError: true });
+        const firstValidationErr = Array.isArray(data.errors) && data.errors[0]?.message;
+        setRegMsg({ text: firstValidationErr || data.message || 'No se pudo completar el registro.', isError: true });
       }
     } catch {
       setRegMsg({ text: 'Error al conectar con el servidor.', isError: true });
@@ -1913,16 +1946,71 @@ export default function App() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-mono text-text-muted mb-1">Contraseña</label>
-                      <input
-                        type="password"
-                        required
-                        minLength={8}
-                        value={regPass}
-                        onChange={(e) => setRegPass(e.target.value)}
-                        placeholder="Al menos 8 caracteres"
-                        className="w-full bg-bg-input border border-border-card rounded-xl px-4 py-2.5 text-xs text-text-main focus:outline-none focus:border-primary"
-                      />
+                      <label className="block text-xs font-mono text-text-muted mb-1">Contraseña segura</label>
+                      <div className="relative">
+                        <input
+                          type={showRegPass ? 'text' : 'password'}
+                          required
+                          minLength={8}
+                          value={regPass}
+                          onChange={(e) => setRegPass(e.target.value)}
+                          placeholder="Ej: SafeLink2026!"
+                          className="w-full bg-bg-input border border-border-card rounded-xl pl-4 pr-10 py-2.5 text-xs text-text-main focus:outline-none focus:border-primary"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegPass((v) => !v)}
+                          aria-label={showRegPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main transition"
+                        >
+                          {showRegPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+
+                      {(() => {
+                        const chk = getPasswordChecks(regPass);
+                        const barColor =
+                          chk.score <= 2 ? 'bg-alert' : chk.score <= 4 ? 'bg-amber-400' : 'bg-safe';
+                        const label =
+                          regPass.length === 0
+                            ? 'Requisitos de contraseña segura'
+                            : chk.score <= 2
+                              ? 'Seguridad: Débil'
+                              : chk.score <= 4
+                                ? 'Seguridad: Media'
+                                : 'Seguridad: Fuerte';
+                        const rules = [
+                          { ok: chk.minLength, text: 'Mínimo 8 caracteres' },
+                          { ok: chk.hasUpper, text: 'Al menos 1 mayúscula (A-Z)' },
+                          { ok: chk.hasLower, text: 'Al menos 1 minúscula (a-z)' },
+                          { ok: chk.hasNumber, text: 'Al menos 1 número (0-9)' },
+                          { ok: chk.hasSymbol, text: 'Al menos 1 signo (!@#$%._-)' },
+                        ];
+                        return (
+                          <div className="mt-2.5 p-3 rounded-xl bg-bg-elevated/60 border border-border-card space-y-2">
+                            <div className="flex items-center justify-between text-[11px] font-mono">
+                              <span className={chk.isStrong ? 'text-safe font-bold' : 'text-text-muted'}>{label}</span>
+                              <span className="text-text-muted">{chk.score}/5</span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-border-card overflow-hidden">
+                              <div
+                                className={`h-full transition-all duration-300 ${barColor}`}
+                                style={{ width: `${(chk.score / 5) * 100}%` }}
+                              />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 pt-0.5">
+                              {rules.map((r) => (
+                                <div key={r.text} className="flex items-center gap-1.5 text-[11px]">
+                                  <CheckCircle2
+                                    className={`w-3.5 h-3.5 shrink-0 ${r.ok ? 'text-safe' : 'text-text-muted/40'}`}
+                                  />
+                                  <span className={r.ok ? 'text-text-main' : 'text-text-muted'}>{r.text}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <div className="flex items-center gap-2 text-xs text-text-muted">

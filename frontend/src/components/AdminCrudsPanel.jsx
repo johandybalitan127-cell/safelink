@@ -76,7 +76,7 @@ export function AdminUsersCrud() {
       setNewForm({ fullName: '', email: '', password: '', phoneNumber: '', role: 'ROLE_USER' });
       await loadUsers();
     } else {
-      notify(data.message || 'No se pudo crear el usuario.');
+      notify(data.errors?.[0]?.message || data.message || 'No se pudo crear el usuario.');
     }
   };
 
@@ -154,7 +154,7 @@ export function AdminUsersCrud() {
         <form onSubmit={handleCreate} className="p-5 rounded-2xl bg-bg-card border border-primary/35 grid grid-cols-1 md:grid-cols-2 gap-3">
           <input required minLength={3} placeholder="Nombre completo" value={newForm.fullName} onChange={(e) => setNewForm({ ...newForm, fullName: e.target.value })} className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main" />
           <input required type="email" placeholder="Correo electrónico" value={newForm.email} onChange={(e) => setNewForm({ ...newForm, email: e.target.value })} className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main" />
-          <input required type="password" minLength={8} placeholder="Contraseña (mínimo 8 caracteres)" value={newForm.password} onChange={(e) => setNewForm({ ...newForm, password: e.target.value })} className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main" />
+          <input required type="password" minLength={8} placeholder="Contraseña segura (Mayús, número y signo, ej: SafeLink2026!)" value={newForm.password} onChange={(e) => setNewForm({ ...newForm, password: e.target.value })} className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main" />
           <input placeholder="Teléfono (ej. +506 8888-0000)" value={newForm.phoneNumber} onChange={(e) => setNewForm({ ...newForm, phoneNumber: e.target.value })} className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main" />
           <select value={newForm.role} onChange={(e) => setNewForm({ ...newForm, role: e.target.value })} className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main">
             <option value="ROLE_USER">Usuario (Ciudadano)</option>
