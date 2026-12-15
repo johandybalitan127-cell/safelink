@@ -1351,14 +1351,18 @@ export default function App() {
 
           {/* SIDEBAR PLEGABLE (Solo cuando hay sesión iniciada y en Desktop/Tablet) */}
           {user && (previewMode === 'DESKTOP' || previewMode === 'RESPONSIVE') && !isAuthScreen && (
-            <aside className={`${sidebarCollapsed ? 'w-20' : 'w-64'} bg-[#2E0E4F] border-r border-white/10 p-4 flex-col justify-between shrink-0 transition-all duration-200 overflow-y-auto text-white ${
+            <aside className={`${sidebarCollapsed ? 'w-[72px] px-2.5 py-4' : 'w-64 p-4'} bg-[#2E0E4F] border-r border-white/10 flex-col justify-between shrink-0 transition-all duration-200 overflow-y-auto overflow-x-hidden text-white ${
               previewMode === 'RESPONSIVE' ? 'hidden md:flex' : 'flex'
             }`}>
-              <div className="space-y-6">
+              <div className="space-y-5">
                 {/* Logo SafeLink AI + Botón Plegar */}
-                <div className="flex items-center justify-between gap-2">
+                <div className={`flex ${sidebarCollapsed ? 'flex-col items-center gap-2.5' : 'items-center justify-between gap-2'}`}>
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <img src="/logo.png" alt="SafeLink AI" className="h-10 w-auto object-contain rounded-lg bg-white/95 p-0.5 shrink-0" />
+                    <img
+                      src="/logo.png"
+                      alt="SafeLink AI"
+                      className={`${sidebarCollapsed ? 'h-9 w-9' : 'h-10 w-auto'} object-contain rounded-lg bg-white/95 p-0.5 shrink-0`}
+                    />
                     {!sidebarCollapsed && (
                       <div className="min-w-0">
                         <span className="font-bold text-base text-white tracking-tight block truncate">SafeLink AI</span>
@@ -1378,9 +1382,13 @@ export default function App() {
 
                 {/* Subtítulo GENERAL */}
                 <div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-purple-200/60 block mb-2 px-3">
-                    GENERAL
-                  </span>
+                  {!sidebarCollapsed ? (
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-purple-200/60 block mb-2 px-3">
+                      GENERAL
+                    </span>
+                  ) : (
+                    <div className="h-px bg-white/10 mb-2 mx-1" />
+                  )}
                   <nav className="space-y-1">
                     {menuItems.map((item) => {
                       const Icon = item.icon;
@@ -1389,15 +1397,17 @@ export default function App() {
                       return (
                         <button
                           key={item.id}
+                          type="button"
+                          title={item.label}
                           onClick={() => navigateTo(item.id)}
-                          className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition ${
+                          className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs font-medium transition ${
                             isActive
                               ? 'bg-[#5B21B6] text-white border border-purple-400/30 shadow-[0_4px_14px_rgba(147,51,234,0.35)] font-semibold'
                               : 'text-purple-100/80 hover:text-white hover:bg-white/10'
                           }`}
                         >
                           <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-purple-200/70'}`} />
-                          <span>{item.label}</span>
+                          {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                         </button>
                       );
                     })}
@@ -1407,9 +1417,13 @@ export default function App() {
                 {/* Módulos exclusivos del rol autenticado (RBAC) */}
                 {roleMenuItems.length > 0 && (
                   <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-purple-200/60 block mb-2 px-3">
-                      GESTIÓN ({user.role.replace('ROLE_', '')})
-                    </span>
+                    {!sidebarCollapsed ? (
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-purple-200/60 block mb-2 px-3">
+                        GESTIÓN ({user.role.replace('ROLE_', '')})
+                      </span>
+                    ) : (
+                      <div className="h-px bg-white/10 mb-2 mx-1" />
+                    )}
                     <nav className="space-y-1">
                       {roleMenuItems.map((item) => {
                         const Icon = item.icon;
@@ -1417,15 +1431,17 @@ export default function App() {
                         return (
                           <button
                             key={item.id}
+                            type="button"
+                            title={item.label}
                             onClick={() => navigateTo(item.id)}
-                            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition ${
+                            className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3.5 py-2.5'} rounded-xl text-xs font-medium transition ${
                               isActive
                                 ? 'bg-[#5B21B6] text-white border border-purple-400/30 shadow-[0_4px_14px_rgba(147,51,234,0.35)] font-semibold'
                                 : 'text-purple-100/80 hover:text-white hover:bg-white/10'
                             }`}
                           >
                             <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-purple-200/70'}`} />
-                            <span>{item.label}</span>
+                            {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                           </button>
                         );
                       })}
@@ -1437,14 +1453,16 @@ export default function App() {
               {/* Botón Cerrar Sesión */}
               <div className="pt-4 border-t border-white/10">
                 <button
+                  type="button"
+                  title="Cerrar sesión"
                   onClick={async () => {
                     await logout();
                     navigateTo('01 Login');
                   }}
                   className="w-full flex items-center justify-center gap-2 p-2.5 rounded-xl bg-white/10 border border-white/15 text-xs text-purple-100 hover:text-white hover:bg-rose-500/20 hover:border-rose-400/40 transition"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Cerrar sesión</span>
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
+                  {!sidebarCollapsed && <span>Cerrar sesión</span>}
                 </button>
               </div>
             </aside>
