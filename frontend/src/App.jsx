@@ -9,7 +9,7 @@ import {
   LayoutDashboard, ScanSearch, Radar, Landmark, Clock, BellRing, BookOpen,
   PlayCircle, Flag, HeartHandshake, UserCircle2, SlidersHorizontal, FolderKanban,
   ClipboardCheck, UserX, Fingerprint, BarChart3, Award, Globe, MessagesSquare,
-  Receipt, LifeBuoy, Lightbulb, MessageCircle
+  Receipt, LifeBuoy, Lightbulb, MessageCircle, ChevronDown
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
@@ -49,6 +49,7 @@ export default function App() {
   const [previewMode, setPreviewMode] = useState('RESPONSIVE'); // 'RESPONSIVE' | 'DESKTOP' | 'MOBILE'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [agentsSubmenuOpen, setAgentsSubmenuOpen] = useState(false);
   const [featureSearch, setFeatureSearch] = useState('');
   const [floatingChatOpen, setFloatingChatOpen] = useState(false);
   const [systemOnline, setSystemOnline] = useState(true);
@@ -309,16 +310,16 @@ export default function App() {
       : [])
   ];
 
-  // Pestañas internas para alternar entre los 8 Agentes IA
+  // Submenú de los 8 Agentes IA (con icono propio)
   const agentTabs = [
-    { id: '23 MailGuard', label: 'MailGuard' },
-    { id: '24 LinkGuard', label: 'LinkGuard' },
-    { id: '25 ScamGuard', label: 'ScamGuard' },
-    { id: '26 VisionGuard', label: 'VisionGuard' },
-    { id: '27 OfferGuard', label: 'OfferGuard' },
-    { id: '28 SafeAssistant', label: 'SafeAssistant' },
-    { id: '29 SafeCoach', label: 'SafeCoach' },
-    { id: '30 ThreatIntel', label: 'ThreatIntel' }
+    { id: '23 MailGuard', label: 'MailGuard', icon: Mail },
+    { id: '24 LinkGuard', label: 'LinkGuard', icon: Globe },
+    { id: '25 ScamGuard', label: 'ScamGuard', icon: MessagesSquare },
+    { id: '26 VisionGuard', label: 'VisionGuard', icon: Receipt },
+    { id: '27 OfferGuard', label: 'OfferGuard', icon: Briefcase },
+    { id: '28 SafeAssistant', label: 'SafeAssistant', icon: LifeBuoy },
+    { id: '29 SafeCoach', label: 'SafeCoach', icon: Compass },
+    { id: '30 ThreatIntel', label: 'ThreatIntel', icon: Radar }
   ];
 
   // Auto-scroll del chat SafeAssistant
@@ -1402,8 +1403,69 @@ export default function App() {
                   <nav className="space-y-1">
                     {menuItems.map((item) => {
                       const Icon = item.icon;
-                      const isAgentGroup = item.id === '23 MailGuard' && agentTabs.some(t => t.id === activeScreen);
+                      const isAgentsParent = item.id === '23 MailGuard';
+                      const isAgentGroup = isAgentsParent && agentTabs.some(t => t.id === activeScreen);
                       const isActive = activeScreen === item.id || isAgentGroup;
+
+                      if (isAgentsParent) {
+                        return (
+                          <div key={item.id} className="space-y-1">
+                            <button
+                              type="button"
+                              title={item.label}
+                              onClick={() => {
+                                if (sidebarCollapsed) {
+                                  setSidebarCollapsed(false);
+                                  setAgentsSubmenuOpen(true);
+                                } else {
+                                  setAgentsSubmenuOpen((v) => !v);
+                                }
+                                if (!isAgentGroup) navigateTo('23 MailGuard');
+                              }}
+                              className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'justify-between px-3.5 py-2.5'} rounded-xl text-xs font-medium transition ${
+                                isActive
+                                  ? 'bg-[#5B21B6] text-white border border-purple-400/30 shadow-[0_4px_14px_rgba(147,51,234,0.35)] font-semibold'
+                                  : 'text-purple-100/80 hover:text-white hover:bg-white/10'
+                              }`}
+                            >
+                              <span className="flex items-center gap-3 min-w-0">
+                                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-purple-200/70'}`} />
+                                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                              </span>
+                              {!sidebarCollapsed && (
+                                agentsSubmenuOpen
+                                  ? <ChevronDown className="w-3.5 h-3.5 shrink-0 text-purple-200/80" />
+                                  : <ChevronRight className="w-3.5 h-3.5 shrink-0 text-purple-200/80" />
+                              )}
+                            </button>
+
+                            {!sidebarCollapsed && agentsSubmenuOpen && (
+                              <div className="ml-4 pl-2.5 border-l border-white/15 space-y-0.5 py-0.5">
+                                {agentTabs.map((ag) => {
+                                  const AgIcon = ag.icon;
+                                  const agActive = activeScreen === ag.id;
+                                  return (
+                                    <button
+                                      key={ag.id}
+                                      type="button"
+                                      onClick={() => navigateTo(ag.id)}
+                                      className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition ${
+                                        agActive
+                                          ? 'bg-white/15 text-white font-semibold'
+                                          : 'text-purple-200/75 hover:text-white hover:bg-white/10'
+                                      }`}
+                                    >
+                                      <AgIcon className={`w-3.5 h-3.5 shrink-0 ${agActive ? 'text-pink-300' : 'text-purple-300/70'}`} />
+                                      <span className="truncate">{ag.label}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+
                       return (
                         <button
                           key={item.id}
@@ -3853,9 +3915,9 @@ export default function App() {
                 </div>
               )}
 
-              {/* BARRA INTERNA DE LOS 8 AGENTES IA (Solo visible dentro del módulo de Agentes) */}
+              {/* BARRA INTERNA DE LOS 8 AGENTES IA (Solo en móvil; en escritorio están en el submenú del sidebar) */}
               {agentTabs.some((t) => t.id === activeScreen) && (
-                <div className="max-w-3xl mx-auto mb-5 flex items-center gap-1.5 flex-wrap pb-3 border-b border-border-card">
+                <div className="md:hidden max-w-3xl mx-auto mb-5 flex items-center gap-1.5 flex-wrap pb-3 border-b border-border-card">
                   {agentTabs.map((tab) => (
                     <button
                       key={tab.id}
