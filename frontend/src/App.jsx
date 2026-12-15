@@ -19,6 +19,7 @@ import AdminAcademyManager from './components/AdminAcademyManager';
 import UserAcademyLMS from './components/UserAcademyLMS';
 import VerifyCertificatePage from './components/VerifyCertificatePage';
 import UserProgressCharts from './components/UserProgressCharts';
+import AdminAnalyticsCharts from './components/AdminAnalyticsCharts';
 
 const LandingPage = lazy(() => import('./components/landing/LandingPage'));
 
@@ -247,6 +248,12 @@ export default function App() {
   const [userLmsResults, setUserLmsResults] = useState([]);
   const [userLmsCertsCount, setUserLmsCertsCount] = useState(0);
 
+  // Analítica académica real en el Dashboard de Administrador
+  const [adminLmsStats, setAdminLmsStats] = useState(null);
+  const [adminLmsCourses, setAdminLmsCourses] = useState([]);
+  const [adminLmsStudents, setAdminLmsStudents] = useState([]);
+  const [adminLmsAttempts, setAdminLmsAttempts] = useState([]);
+
   // APIs Externas Oficiales de Costa Rica (Hacienda & BCCR)
   const [haciendaCedula, setHaciendaCedula] = useState('3101012019');
   const [haciendaResult, setHaciendaResult] = useState(null);
@@ -356,6 +363,19 @@ export default function App() {
             setUserLmsCertsCount(Number(pData.data.certificatesCount) || 0);
           }
           if (rData?.success && Array.isArray(rData.data)) setUserLmsResults(rData.data);
+        });
+      }
+      if (token && activeScreen === '06 Dashboard administrador' && user?.role === 'ROLE_ADMIN') {
+        Promise.all([
+          fetch('/api/admin/academy/statistics', { headers: authHeaders }).then(r => r.json()).catch(() => ({})),
+          fetch('/api/admin/academy/courses', { headers: authHeaders }).then(r => r.json()).catch(() => ({})),
+          fetch('/api/admin/academy/students', { headers: authHeaders }).then(r => r.json()).catch(() => ({})),
+          fetch('/api/admin/academy/attempts', { headers: authHeaders }).then(r => r.json()).catch(() => ({}))
+        ]).then(([stData, cData, sData, aData]) => {
+          if (stData?.success) setAdminLmsStats(stData.data || null);
+          if (cData?.success && Array.isArray(cData.data)) setAdminLmsCourses(cData.data);
+          if (sData?.success && Array.isArray(sData.data)) setAdminLmsStudents(sData.data);
+          if (aData?.success && Array.isArray(aData.data)) setAdminLmsAttempts(aData.data);
         });
       }
     }
@@ -2249,12 +2269,26 @@ export default function App() {
                     })}
                   </div>
 
+                  {/* Métricas y gráficos ejecutivos de Academia Segura (solo ROLE_ADMIN) */}
+                  {activeScreen === '06 Dashboard administrador' && user?.role === 'ROLE_ADMIN' && (
+                    <AdminAnalyticsCharts
+                      stats={adminLmsStats}
+                      courses={adminLmsCourses}
+                      students={adminLmsStudents}
+                      attempts={adminLmsAttempts}
+                      onOpenLms={() => navigateTo('34 Gestión Academia LMS')}
+                    />
+                  )}
+
                   {/* Módulos de supervisión (Tarjetas en cuadrícula 3 columnas) */}
                   <div className="space-y-3">
                     <h3 className="text-sm font-bold text-text-main">Módulos de supervisión</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                       {[
-                        ...(user?.role === 'ROLE_ADMIN' ? [{ title: 'Usuarios y agentes', desc: 'Roles, permisos y agentes IA.', target: '14 Administración', icon: Users }] : []),
+                        ...(user?.role === 'ROLE_ADMIN' ? [
+                          { title: 'Academia Segura (LMS)', desc: 'Cursos, módulos, quizzes, IA y diplomas.', target: '34 Gestión Academia LMS', icon: BookOpen },
+                          { title: 'Usuarios y agentes', desc: 'Roles, permisos y agentes IA.', target: '14 Administración', icon: Users }
+                        ] : []),
                         ...(['ROLE_ADMIN', 'ROLE_SECURITY_ANALYST'].includes(user?.role) ? [{ title: 'Base RAG', desc: 'Fuentes y documentos indexados.', target: '15 Documentos RAG', icon: Database }] : []),
                         ...(['ROLE_ADMIN', 'ROLE_AUDITOR'].includes(user?.role) ? [
                           { title: 'Gobernanza y bitácoras', desc: 'Trazabilidad y auditoría técnica.', target: '16 Gobernanza y bitácoras', icon: Layers },
