@@ -19,7 +19,7 @@ const {
 } = require('../models');
 const { sanitizeLessonHtml, slugify } = require('../utils/htmlSanitizer');
 const { store, isDbUnavailableError } = require('../services/demoStore');
-const { lmsStore, nextLmsId, getCourseWithTree, findDemoUser } = require('../services/lmsDemoStore');
+const { lmsStore, nextLmsId, getCourseWithTree, findDemoUser, validateCoursePublishable, saveLmsState } = require('../services/lmsDemoStore');
 const { generateModuleWithAI, generateQuizQuestionsWithAI, chatCourseBuilderAgent } = require('../services/academyAiAgent');
 
 async function logAdminAudit(req, action, resourceType, resourceId, details = {}) {
@@ -155,10 +155,10 @@ async function createCourse(req, res) {
       learningObjectives: Array.isArray(learningObjectives) ? learningObjectives : [],
       prerequisites: prerequisites || null,
       instructor: instructor || 'Equipo SafeLink AI Costa Rica',
-      status: ['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(status) ? status : 'DRAFT',
+      status: 'DRAFT',
       orderIndex: Number(orderIndex) || 1,
       isFeatured: Boolean(isFeatured),
-      publishedAt: status === 'PUBLISHED' ? new Date() : null,
+      publishedAt: null,
       certificateEnabled: Boolean(certificateEnabled),
       certificateTitle: certificateTitle || `Certificado de Finalización: ${String(title).trim()}`,
       minPassingScore: Number(minPassingScore) || 70,
@@ -178,12 +178,13 @@ async function createCourse(req, res) {
         difficulty: req.body.difficulty || 'BASICO',
         estimatedDuration: req.body.estimatedDuration || '30 min',
         instructor: req.body.instructor || 'Equipo SafeLink AI Costa Rica',
-        status: req.body.status || 'DRAFT',
+        status: 'DRAFT',
         orderIndex: lmsStore.courses.length + 1,
         certificateEnabled: req.body.certificateEnabled !== false,
         minPassingScore: Number(req.body.minPassingScore) || 80
       };
       lmsStore.courses.push(created);
+      saveLmsState();
       return res.status(201).json({ success: true, data: created });
     }
     return res.status(500).json({ success: false, message: 'Error creando curso.', error: err.message });
@@ -207,8 +208,22 @@ async function updateCourse(req, res) {
         updates[field] = field === 'fullDescription' ? sanitizeLessonHtml(req.body[field]) : req.body[field];
       }
     });
-    if (updates.status === 'PUBLISHED' && !course.publishedAt) {
-      updates.publishedAt = new Date();
+    if (updates.status === 'PUBLISHED') {
+      const fullTree = await AcademyCourse.findByPk(course.id, {
+        include: [
+          { model: AcademyModule, as: 'modules', include: [{ model: AcademyLesson, as: 'lessons' }] },
+          { model: AcademyAssessment, as: 'assessments', include: [{ model: AcademyQuestion, as: 'questions' }] }
+        ]
+      });
+      const check = validateCoursePublishable(fullTree ? fullTree.toJSON() : course.toJSON());
+      if (!check.publishable) {
+        return res.status(400).json({
+          success: false,
+          message: `No se puede habilitar el curso todavía. Falta: ${check.missing.join('; ')}.`,
+          missingRequirements: check.missing
+        });
+      }
+      if (!course.publishedAt) updates.publishedAt = new Date();
     }
 
     await course.update(updates);
@@ -218,7 +233,19 @@ async function updateCourse(req, res) {
     if (isDbUnavailableError(err)) {
       const c = lmsStore.courses.find((x) => x.id === Number(req.params.id));
       if (!c) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
+      if (req.body?.status === 'PUBLISHED') {
+        const tree = getCourseWithTree(c.id);
+        const check = validateCoursePublishable(tree);
+        if (!check.publishable) {
+          return res.status(400).json({
+            success: false,
+            message: `No se puede habilitar el curso todavía. Falta: ${check.missing.join('; ')}.`,
+            missingRequirements: check.missing
+          });
+        }
+      }
       Object.assign(c, req.body || {});
+      saveLmsState();
       return res.json({ success: true, data: c });
     }
     return res.status(500).json({ success: false, message: 'Error actualizando curso.', error: err.message });
@@ -227,12 +254,28 @@ async function updateCourse(req, res) {
 
 async function publishCourse(req, res) {
   try {
-    const course = await AcademyCourse.findByPk(req.params.id);
+    const course = await AcademyCourse.findByPk(req.params.id, {
+      include: [
+        { model: AcademyModule, as: 'modules', include: [{ model: AcademyLesson, as: 'lessons' }] },
+        { model: AcademyAssessment, as: 'assessments', include: [{ model: AcademyQuestion, as: 'questions' }] }
+      ]
+    });
     if (!course) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
 
     const nextStatus = req.body?.status || 'PUBLISHED';
     if (!['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(nextStatus)) {
       return res.status(400).json({ success: false, message: 'Estado inválido. Use DRAFT, PUBLISHED o ARCHIVED.' });
+    }
+
+    if (nextStatus === 'PUBLISHED') {
+      const check = validateCoursePublishable(course.toJSON());
+      if (!check.publishable) {
+        return res.status(400).json({
+          success: false,
+          message: `No se puede habilitar el curso todavía. Falta: ${check.missing.join('; ')}.`,
+          missingRequirements: check.missing
+        });
+      }
     }
 
     await course.update({
@@ -245,7 +288,20 @@ async function publishCourse(req, res) {
     if (isDbUnavailableError(err)) {
       const c = lmsStore.courses.find((x) => x.id === Number(req.params.id));
       if (!c) return res.status(404).json({ success: false, message: 'Curso no encontrado.' });
-      c.status = req.body?.status || 'PUBLISHED';
+      const nextStatus = req.body?.status || 'PUBLISHED';
+      if (nextStatus === 'PUBLISHED') {
+        const tree = getCourseWithTree(c.id);
+        const check = validateCoursePublishable(tree);
+        if (!check.publishable) {
+          return res.status(400).json({
+            success: false,
+            message: `No se puede habilitar el curso todavía. Falta: ${check.missing.join('; ')}.`,
+            missingRequirements: check.missing
+          });
+        }
+      }
+      c.status = nextStatus;
+      saveLmsState();
       return res.json({ success: true, data: c });
     }
     return res.status(500).json({ success: false, message: 'Error cambiando estado del curso.', error: err.message });
@@ -399,6 +455,7 @@ async function createModule(req, res) {
         status: req.body?.status || 'PUBLISHED'
       };
       lmsStore.modules.push(mod);
+      saveLmsState();
       return res.status(201).json({ success: true, data: mod });
     }
     return res.status(500).json({ success: false, message: 'Error creando módulo.', error: err.message });
@@ -496,6 +553,7 @@ async function createLesson(req, res) {
         isRequired: true
       };
       lmsStore.lessons.push(lesson);
+      saveLmsState();
       return res.status(201).json({ success: true, data: lesson });
     }
     return res.status(500).json({ success: false, message: 'Error creando lección.', error: err.message });
@@ -634,6 +692,7 @@ async function createAssessment(req, res) {
         }))
       };
       lmsStore.assessments.push(assessment);
+      saveLmsState();
       return res.status(201).json({ success: true, data: assessment });
     }
     return res.status(500).json({ success: false, message: 'Error creando evaluación.', error: err.message });

@@ -4,7 +4,11 @@
  */
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { store } = require('./demoStore');
+
+const LMS_STATE_FILE = path.join(__dirname, '../../uploads/lms-state.json');
 
 const lmsStore = {
   programs: [
@@ -970,10 +974,80 @@ function createDemoDiploma({ userId, programId, title, hours, finalExamScore = 1
   return dip;
 }
 
+function validateCoursePublishable(courseTree) {
+  const modules = Array.isArray(courseTree?.modules) ? courseTree.modules : [];
+  const assessments = Array.isArray(courseTree?.assessments)
+    ? courseTree.assessments.filter((a) => !a.isFinalExam)
+    : [];
+
+  const hasModules = modules.length >= 1;
+  const emptyModules = modules.filter((m) => !Array.isArray(m.lessons) || m.lessons.length === 0);
+  const allModulesHaveLessons = hasModules && emptyModules.length === 0;
+  const hasQuiz = assessments.some((a) => Array.isArray(a.questions) && a.questions.length >= 1);
+
+  const missing = [];
+  if (!hasModules) missing.push('al menos 1 módulo');
+  else if (!allModulesHaveLessons) {
+    missing.push(`lecciones en todos los módulos (faltan en: ${emptyModules.map((m) => m.title).join(', ')})`);
+  }
+  if (!hasQuiz) missing.push('al menos 1 quiz con preguntas');
+
+  return {
+    publishable: hasModules && allModulesHaveLessons && hasQuiz,
+    hasModules,
+    allModulesHaveLessons,
+    hasQuiz,
+    missing
+  };
+}
+
+function saveLmsState() {
+  try {
+    fs.mkdirSync(path.dirname(LMS_STATE_FILE), { recursive: true });
+    fs.writeFileSync(
+      LMS_STATE_FILE,
+      JSON.stringify({
+        courses: lmsStore.courses,
+        modules: lmsStore.modules,
+        lessons: lmsStore.lessons,
+        assessments: lmsStore.assessments,
+        enrollments: lmsStore.enrollments,
+        attempts: lmsStore.attempts,
+        certificates: lmsStore.certificates,
+        diplomas: lmsStore.diplomas
+      }),
+      'utf8'
+    );
+  } catch {
+    // No bloquear si el sistema de archivos es de solo lectura
+  }
+}
+
+function loadLmsState() {
+  try {
+    if (!fs.existsSync(LMS_STATE_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(LMS_STATE_FILE, 'utf8'));
+    if (Array.isArray(raw.courses) && raw.courses.length > 0) lmsStore.courses = raw.courses;
+    if (Array.isArray(raw.modules) && raw.modules.length > 0) lmsStore.modules = raw.modules;
+    if (Array.isArray(raw.lessons) && raw.lessons.length > 0) lmsStore.lessons = raw.lessons;
+    if (Array.isArray(raw.assessments) && raw.assessments.length > 0) lmsStore.assessments = raw.assessments;
+    if (Array.isArray(raw.enrollments)) lmsStore.enrollments = raw.enrollments;
+    if (Array.isArray(raw.attempts)) lmsStore.attempts = raw.attempts;
+    if (Array.isArray(raw.certificates)) lmsStore.certificates = raw.certificates;
+    if (Array.isArray(raw.diplomas)) lmsStore.diplomas = raw.diplomas;
+  } catch {
+    // Mantener estado base si el archivo está corrupto
+  }
+}
+
+loadLmsState();
+
 module.exports = {
   lmsStore,
   nextLmsId,
   getCourseWithTree,
   findDemoUser,
-  createDemoDiploma
+  createDemoDiploma,
+  validateCoursePublishable,
+  saveLmsState
 };

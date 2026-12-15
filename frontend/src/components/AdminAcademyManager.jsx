@@ -68,7 +68,7 @@ export default function AdminAcademyManager() {
     difficulty: 'BASICO',
     estimatedDuration: '45 min',
     instructor: 'Equipo SafeLink AI Costa Rica',
-    status: 'PUBLISHED',
+    status: 'DRAFT',
     certificateEnabled: true,
     minPassingScore: 80,
   });
@@ -235,7 +235,7 @@ export default function AdminAcademyManager() {
       }
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        notify('Curso guardado correctamente.');
+        notify('Curso guardado en Borrador. Agrega módulos, lecciones y al menos 1 quiz para habilitarlo.');
         setShowNewCourse(false);
         setCourseForm({
           title: '',
@@ -244,7 +244,7 @@ export default function AdminAcademyManager() {
           difficulty: 'BASICO',
           estimatedDuration: '45 min',
           instructor: 'Equipo SafeLink AI Costa Rica',
-          status: 'PUBLISHED',
+          status: 'DRAFT',
           certificateEnabled: true,
           minPassingScore: 80,
         });
@@ -266,11 +266,13 @@ export default function AdminAcademyManager() {
       headers: authHeaders(),
       body: JSON.stringify({ status }),
     });
-    const data = await res.json();
-    if (data.success) {
-      notify(`Estado actualizado a ${status}.`);
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      notify(status === 'PUBLISHED' ? 'Curso habilitado y visible para los estudiantes.' : `Estado actualizado a ${status}.`);
       await loadAll();
       if (selectedCourse?.id === courseId) await openBuilder(courseId);
+    } else {
+      notify(data.message || 'No se pudo cambiar el estado del curso.');
     }
   };
 
@@ -915,14 +917,9 @@ export default function AdminAcademyManager() {
                   onChange={(e) => setCourseForm({ ...courseForm, estimatedDuration: e.target.value })}
                   className="bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main"
                 />
-                <select
-                  value={courseForm.status}
-                  onChange={(e) => setCourseForm({ ...courseForm, status: e.target.value })}
-                  className="md:col-span-2 bg-bg-input border border-border-card rounded-xl px-3.5 py-2.5 text-xs text-text-main"
-                >
-                  <option value="PUBLISHED">Publicado (visible inmediatamente para estudiantes)</option>
-                  <option value="DRAFT">Borrador (solo administrador)</option>
-                </select>
+                <div className="md:col-span-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300">
+                  El curso se creará en <strong>Borrador</strong>. Para habilitarlo a los estudiantes deberás agregar al menos 1 módulo, lecciones en cada módulo y al menos 1 quiz.
+                </div>
               </div>
               <div className="flex items-center justify-end gap-2">
                 <button type="button" onClick={() => setShowNewCourse(false)} className="px-3.5 py-2 rounded-xl border border-border-card text-xs text-text-muted">
@@ -1059,15 +1056,62 @@ export default function AdminAcademyManager() {
                   >
                     <Eye className="w-3.5 h-3.5" /> {previewMode ? 'Volver a edición' : 'Previsualizar'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleChangeStatus(selectedCourse.id, selectedCourse.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED')}
-                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-medium"
-                  >
-                    {selectedCourse.status === 'PUBLISHED' ? 'Guardar como borrador' : 'Publicar curso'}
-                  </button>
+                  {(() => {
+                    const mods = selectedCourse.modules || [];
+                    const hasMods = mods.length >= 1;
+                    const allModsHaveLessons = hasMods && mods.every((m) => (m.lessons || []).length >= 1);
+                    const hasQuiz = (selectedCourse.assessments || []).some((a) => (a.questions || []).length >= 1);
+                    const canPublish = hasMods && allModsHaveLessons && hasQuiz;
+                    const isPublished = selectedCourse.status === 'PUBLISHED';
+                    return (
+                      <button
+                        type="button"
+                        disabled={!isPublished && !canPublish}
+                        onClick={() => handleChangeStatus(selectedCourse.id, isPublished ? 'DRAFT' : 'PUBLISHED')}
+                        title={!isPublished && !canPublish ? 'Completa módulos, lecciones en cada módulo y al menos 1 quiz para habilitar.' : ''}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition ${
+                          isPublished
+                            ? 'bg-amber-600 text-white'
+                            : canPublish
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-500'
+                            : 'bg-bg-input text-text-muted border border-border-card cursor-not-allowed opacity-60'
+                        }`}
+                      >
+                        {isPublished ? 'Pasar a borrador' : canPublish ? 'Habilitar / Publicar curso' : 'Faltan requisitos para habilitar'}
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
+
+              {/* Checklist de requisitos obligatorios para habilitar el curso */}
+              {(() => {
+                const mods = selectedCourse.modules || [];
+                const hasMods = mods.length >= 1;
+                const allModsHaveLessons = hasMods && mods.every((m) => (m.lessons || []).length >= 1);
+                const hasQuiz = (selectedCourse.assessments || []).some((a) => (a.questions || []).length >= 1);
+                const ready = hasMods && allModsHaveLessons && hasQuiz;
+                return (
+                  <div className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                    ready ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-amber-500/10 border-amber-500/30'
+                  }`}>
+                    <span className="font-semibold text-text-main">
+                      {ready ? 'Curso listo para habilitar a estudiantes:' : 'Requisitos obligatorios para habilitar este curso:'}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+                      <span className={hasMods ? 'text-emerald-400' : 'text-amber-300'}>
+                        {hasMods ? '✓' : '○'} Módulos ({mods.length})
+                      </span>
+                      <span className={allModsHaveLessons ? 'text-emerald-400' : 'text-amber-300'}>
+                        {allModsHaveLessons ? '✓' : '○'} Lecciones en cada módulo
+                      </span>
+                      <span className={hasQuiz ? 'text-emerald-400' : 'text-amber-300'}>
+                        {hasQuiz ? '✓' : '○'} Al menos 1 quiz ({(selectedCourse.assessments || []).length})
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {previewMode ? (
                 <div className="p-6 rounded-2xl bg-bg-card border border-primary/30 space-y-4">

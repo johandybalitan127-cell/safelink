@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { store, isDbUnavailableError } = require('../services/demoStore');
-const { lmsStore, nextLmsId, getCourseWithTree } = require('../services/lmsDemoStore');
+const { lmsStore, nextLmsId, getCourseWithTree, saveLmsState } = require('../services/lmsDemoStore');
 const {
   User,
   AcademyCourse,
@@ -244,10 +244,15 @@ async function enrollInCourse(req, res) {
   } catch (err) {
     if (isDbUnavailableError(err)) {
       const cid = Number(req.params.id);
+      const course = lmsStore.courses.find((c) => c.id === cid && c.status === 'PUBLISHED');
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'No se puede inscribir en un curso no publicado o inexistente.' });
+      }
       let en = lmsStore.enrollments.find((e) => e.userId === req.user.id && e.courseId === cid);
       if (!en) {
         en = { id: nextLmsId(lmsStore.enrollments), userId: req.user.id, courseId: cid, status: 'ACTIVE', progressPercent: 0, enrolledAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() };
         lmsStore.enrollments.push(en);
+        saveLmsState();
       }
       return res.status(201).json({ success: true, data: en });
     }
@@ -344,6 +349,44 @@ async function completeLessonLms(req, res) {
       data: { progress, courseSync }
     });
   } catch (err) {
+    if (isDbUnavailableError(err)) {
+      const lessonId = Number(req.params.id);
+      const lesson = lmsStore.lessons.find((l) => l.id === lessonId);
+      if (!lesson) {
+        return res.status(404).json({ success: false, message: 'Lección no encontrada.' });
+      }
+      const mod = lmsStore.modules.find((m) => m.id === lesson.moduleId);
+      let prog = store.userProgress.find((p) => p.userId === req.user.id && p.lessonId === lessonId);
+      if (!prog) {
+        prog = { id: Date.now(), userId: req.user.id, lessonId, completed: true, score: 100, completedAt: new Date().toISOString() };
+        store.userProgress.push(prog);
+      } else {
+        prog.completed = true;
+        prog.completedAt = new Date().toISOString();
+      }
+
+      let courseSync = null;
+      if (mod?.courseId) {
+        const courseModules = lmsStore.modules.filter((m) => m.courseId === mod.courseId).map((m) => m.id);
+        const courseLessonIds = lmsStore.lessons.filter((l) => courseModules.includes(l.moduleId)).map((l) => l.id);
+        const completedSet = new Set(store.userProgress.filter((p) => p.userId === req.user.id && p.completed).map((p) => p.lessonId));
+        const doneCount = courseLessonIds.filter((id) => completedSet.has(id)).length;
+        const pct = courseLessonIds.length > 0 ? Math.round((doneCount / courseLessonIds.length) * 100) : 0;
+
+        let en = lmsStore.enrollments.find((e) => e.userId === req.user.id && e.courseId === mod.courseId);
+        if (!en) {
+          en = { id: nextLmsId(lmsStore.enrollments), userId: req.user.id, courseId: mod.courseId, status: 'ACTIVE', progressPercent: pct, enrolledAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() };
+          lmsStore.enrollments.push(en);
+        } else {
+          en.progressPercent = pct;
+          en.status = pct >= 100 ? 'COMPLETED' : 'ACTIVE';
+          en.lastActivityAt = new Date().toISOString();
+        }
+        saveLmsState();
+        courseSync = { progressPercent: pct, enrollmentStatus: en.status, certificate: null };
+      }
+      return res.json({ success: true, data: { progress: prog, courseSync } });
+    }
     return res.status(500).json({ success: false, message: 'Error guardando avance de lección.', error: err.message });
   }
 }
