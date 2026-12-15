@@ -73,11 +73,15 @@ export default function AdminAnalyticsCharts({
 
   return (
     <div className="space-y-4">
-      {/* 4 Tarjetas KPI de Academia Segura (solo datos reales) */}
+      {/* 4 Tarjetas KPI de Academia Segura (interactivas con acceso directo al LMS) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+        <button
+          type="button"
+          onClick={() => onOpenLms('courses')}
+          className="text-left bg-bg-card border border-border-card hover:border-primary/60 hover:-translate-y-0.5 rounded-2xl p-5 flex items-center justify-between shadow-sm transition group"
+        >
           <div>
-            <span className="text-xs text-text-muted block">Cursos habilitados</span>
+            <span className="text-xs text-text-muted block group-hover:text-text-main transition">Cursos habilitados</span>
             <p className="text-2xl font-bold font-mono text-text-main mt-1">
               {publishedCourses}
               {draftCourses > 0 && (
@@ -86,46 +90,70 @@ export default function AdminAnalyticsCharts({
                 </span>
               )}
             </p>
+            <span className="text-[10px] font-mono text-primary opacity-80 group-hover:opacity-100 mt-1 inline-block">
+              Gestionar cursos →
+            </span>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-bg-elevated group-hover:bg-primary group-hover:text-white flex items-center justify-center text-lavender shrink-0 transition">
             <BookOpen className="w-4 h-4" />
           </div>
-        </div>
+        </button>
 
-        <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+        <button
+          type="button"
+          onClick={() => onOpenLms('students')}
+          className="text-left bg-bg-card border border-border-card hover:border-primary/60 hover:-translate-y-0.5 rounded-2xl p-5 flex items-center justify-between shadow-sm transition group"
+        >
           <div>
-            <span className="text-xs text-text-muted block">Inscripciones activas</span>
+            <span className="text-xs text-text-muted block group-hover:text-text-main transition">Inscripciones activas</span>
             <p className="text-2xl font-bold font-mono text-text-main mt-1">{totalEnrollments}</p>
+            <span className="text-[10px] font-mono text-primary opacity-80 group-hover:opacity-100 mt-1 inline-block">
+              Ver estudiantes →
+            </span>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-primary shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-bg-elevated group-hover:bg-primary group-hover:text-white flex items-center justify-center text-primary shrink-0 transition">
             <Users className="w-4 h-4" />
           </div>
-        </div>
+        </button>
 
-        <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+        <button
+          type="button"
+          onClick={() => onOpenLms('students')}
+          className="text-left bg-bg-card border border-border-card hover:border-primary/60 hover:-translate-y-0.5 rounded-2xl p-5 flex items-center justify-between shadow-sm transition group"
+        >
           <div>
-            <span className="text-xs text-text-muted block">Avance promedio global</span>
+            <span className="text-xs text-text-muted block group-hover:text-text-main transition">Avance promedio global</span>
             <p className="text-2xl font-bold font-mono text-text-main mt-1">{avgGlobalProgress}%</p>
+            <span className="text-[10px] font-mono text-emerald-400 opacity-80 group-hover:opacity-100 mt-1 inline-block">
+              Ver progreso →
+            </span>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-emerald-400 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-bg-elevated group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center text-emerald-400 shrink-0 transition">
             <Compass className="w-4 h-4" />
           </div>
-        </div>
+        </button>
 
-        <div className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+        <button
+          type="button"
+          onClick={() => onOpenLms('quizzes')}
+          className="text-left bg-bg-card border border-border-card hover:border-primary/60 hover:-translate-y-0.5 rounded-2xl p-5 flex items-center justify-between shadow-sm transition group"
+        >
           <div>
-            <span className="text-xs text-text-muted block">Quizzes por revisar</span>
+            <span className="text-xs text-text-muted block group-hover:text-text-main transition">Quizzes por revisar</span>
             <p className="text-2xl font-bold font-mono text-text-main mt-1">
               {pendingQuizzes}
               <span className="text-xs font-normal text-text-muted ml-1.5">
                 · {issuedCerts} cert.
               </span>
             </p>
+            <span className="text-[10px] font-mono text-amber-400 opacity-80 group-hover:opacity-100 mt-1 inline-block">
+              Calificar quizzes →
+            </span>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-bg-elevated flex items-center justify-center text-amber-400 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-bg-elevated group-hover:bg-amber-500 group-hover:text-white flex items-center justify-center text-amber-400 shrink-0 transition">
             <FileQuestion className="w-4 h-4" />
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Gráficos ejecutivos: Barras por curso + Donut global */}
@@ -298,7 +326,7 @@ export default function AdminAnalyticsCharts({
             </span>
             <button
               type="button"
-              onClick={onOpenLms}
+              onClick={() => onOpenLms('quizzes')}
               className="px-3 py-1.5 rounded-xl bg-primary/15 text-primary hover:bg-primary hover:text-white text-[11px] font-medium transition shrink-0"
             >
               Revisar en LMS

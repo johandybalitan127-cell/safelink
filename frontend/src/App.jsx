@@ -253,6 +253,7 @@ export default function App() {
   const [adminLmsCourses, setAdminLmsCourses] = useState([]);
   const [adminLmsStudents, setAdminLmsStudents] = useState([]);
   const [adminLmsAttempts, setAdminLmsAttempts] = useState([]);
+  const [adminLmsInitialTab, setAdminLmsInitialTab] = useState('courses');
 
   // APIs Externas Oficiales de Costa Rica (Hacienda & BCCR)
   const [haciendaCedula, setHaciendaCedula] = useState('3101012019');
@@ -2269,20 +2270,42 @@ export default function App() {
                     </span>
                   </div>
 
-                  {/* 3 Métricas Operativas */}
+                  {/* 3 Métricas Operativas (interactivas con navegación directa) */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     {dashboardMetrics.map((m, idx) => {
                       const MIcon = idx === 0 ? Users : idx === 1 ? ShieldCheck : ShieldAlert;
+                      const targetScreen =
+                        user?.role === 'ROLE_ADMIN'
+                          ? idx === 2
+                            ? '11 Centro de amenazas'
+                            : '14 Administración'
+                          : idx === 2
+                          ? '11 Centro de amenazas'
+                          : '09 Historial';
+                      const ctaLabel =
+                        idx === 0
+                          ? 'Administrar usuarios →'
+                          : idx === 1
+                          ? 'Gestionar agentes →'
+                          : 'Ver alertas activas →';
                       return (
-                        <div key={idx} className="bg-bg-card border border-border-card rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => navigateTo(targetScreen)}
+                          className="text-left bg-bg-card border border-border-card hover:border-primary/60 hover:-translate-y-0.5 rounded-2xl p-5 flex items-center justify-between shadow-sm transition group"
+                        >
                           <div>
-                            <span className="text-xs text-text-muted block">{m.label}</span>
+                            <span className="text-xs text-text-muted block group-hover:text-text-main transition">{m.label}</span>
                             <p className="text-2xl font-bold font-mono text-text-main mt-1">{m.value}</p>
+                            <span className="text-[10px] font-mono text-lavender opacity-80 group-hover:opacity-100 mt-1 inline-block">
+                              {ctaLabel}
+                            </span>
                           </div>
-                          <div className="w-10 h-10 rounded-xl bg-bg-elevated flex items-center justify-center text-lavender shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-bg-elevated group-hover:bg-primary group-hover:text-white flex items-center justify-center text-lavender shrink-0 transition">
                             <MIcon className="w-5 h-5" />
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -2294,7 +2317,10 @@ export default function App() {
                       courses={adminLmsCourses}
                       students={adminLmsStudents}
                       attempts={adminLmsAttempts}
-                      onOpenLms={() => navigateTo('34 Gestión Academia LMS')}
+                      onOpenLms={(targetTab = 'courses') => {
+                        setAdminLmsInitialTab(typeof targetTab === 'string' ? targetTab : 'courses');
+                        navigateTo('34 Gestión Academia LMS');
+                      }}
                     />
                   )}
 
@@ -3507,7 +3533,7 @@ export default function App() {
 
               {/* ---------------- 34 GESTIÓN ACADEMIA SEGURA LMS (SOLO ADMIN) ---------------- */}
               {activeScreen === '34 Gestión Academia LMS' && user?.role === 'ROLE_ADMIN' && (
-                <AdminAcademyManager />
+                <AdminAcademyManager initialTab={adminLmsInitialTab} />
               )}
 
               {/* ---------------- 33 ACADEMIA DE SEGURIDAD (EXCLUSIVO USUARIO) ---------------- */}

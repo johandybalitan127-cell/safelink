@@ -31,8 +31,11 @@ function authHeaders(json = true) {
   };
 }
 
-export default function AdminAcademyManager() {
-  const [tab, setTab] = useState('courses'); // courses | builder | students | certificates
+export default function AdminAcademyManager({ initialTab = 'courses' }) {
+  const [tab, setTab] = useState(initialTab); // courses | builder | quizzes | students | certificates
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
   const [courses, setCourses] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [diplomas, setDiplomas] = useState([]);
