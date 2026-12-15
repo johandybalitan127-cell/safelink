@@ -58,11 +58,13 @@ export function AdminMediaLibraryCrud() {
   const [draft, setDraft] = useState({});
   const [toast, setToast] = useState('');
   const [showDriveSetup, setShowDriveSetup] = useState(false);
+  const [driveSetupMode, setDriveSetupMode] = useState('APPS_SCRIPT'); // 'APPS_SCRIPT' | 'SERVICE_ACCOUNT'
   const [savingDriveCfg, setSavingDriveCfg] = useState(false);
   const [driveCfgForm, setDriveCfgForm] = useState({
+    appsScriptUrl: '',
     clientEmail: '',
     privateKey: '',
-    folderId: '',
+    folderId: '1aNkHEJsVFVYjk_bLKcnA5gDWB6w5p5QP',
     jsonFileName: '',
   });
 
@@ -136,18 +138,71 @@ export function AdminMediaLibraryCrud() {
     reader.readAsText(picked);
   };
 
+  const buildAppsScriptCode = () => {
+    const cleanId = (driveCfgForm.folderId.match(/\/folders\/([a-zA-Z0-9_-]{10,})/)?.[1]) || driveCfgForm.folderId.trim() || 'PEGA_AQUI_EL_ID_DE_TU_CARPETA';
+    return `const FOLDER_ID = '${cleanId}';
+
+function doGet() {
+  try {
+    const folder = DriveApp.getFolderById(FOLDER_ID);
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: true,
+      folderId: folder.getId(),
+      folderName: folder.getName()
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents || '{}');
+    if (data.action === 'delete' && data.fileId) {
+      DriveApp.getFileById(data.fileId).setTrashed(true);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    const folder = DriveApp.getFolderById(FOLDER_ID);
+    const bytes = Utilities.base64Decode(data.base64);
+    const blob = Utilities.newBlob(bytes, data.mimeType || 'application/octet-stream', data.fileName || ('archivo-' + Date.now()));
+    const file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: true,
+      id: file.getId(),
+      name: file.getName(),
+      mimeType: file.getMimeType(),
+      size: file.getSize(),
+      viewUrl: 'https://drive.google.com/file/d/' + file.getId() + '/view',
+      embedUrl: 'https://drive.google.com/file/d/' + file.getId() + '/preview'
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+  };
+
   const handleSaveDriveConfig = async (e) => {
     e.preventDefault();
     setSavingDriveCfg(true);
     try {
+      const payload = driveSetupMode === 'APPS_SCRIPT'
+        ? {
+            appsScriptUrl: driveCfgForm.appsScriptUrl.trim(),
+            folderId: driveCfgForm.folderId.trim(),
+          }
+        : {
+            clientEmail: driveCfgForm.clientEmail.trim(),
+            privateKey: driveCfgForm.privateKey.trim(),
+            folderId: driveCfgForm.folderId.trim(),
+          };
       const res = await fetch('/api/admin-config/drive/config', {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({
-          clientEmail: driveCfgForm.clientEmail.trim(),
-          privateKey: driveCfgForm.privateKey.trim(),
-          folderId: driveCfgForm.folderId.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (data.data) setDriveStatus(data.data);
@@ -161,6 +216,20 @@ export function AdminMediaLibraryCrud() {
   };
 
   const handleCopyRailwayVars = () => {
+    if (driveSetupMode === 'APPS_SCRIPT') {
+      if (!driveCfgForm.appsScriptUrl.trim()) {
+        notify('Primero pega la URL de implementación de Google Apps Script (/exec).');
+        return;
+      }
+      const folderClean = (driveCfgForm.folderId.match(/\/folders\/([a-zA-Z0-9_-]{10,})/)?.[1]) || driveCfgForm.folderId.trim();
+      const block = [
+        `GOOGLE_DRIVE_APPS_SCRIPT_URL=${driveCfgForm.appsScriptUrl.trim()}`,
+        ...(folderClean ? [`GOOGLE_DRIVE_FOLDER_ID=${folderClean}`] : []),
+      ].join('\n');
+      navigator.clipboard?.writeText(block);
+      notify('Variable GOOGLE_DRIVE_APPS_SCRIPT_URL copiada para Railway → Raw Editor.');
+      return;
+    }
     if (!driveCfgForm.clientEmail || !driveCfgForm.privateKey || !driveCfgForm.folderId) {
       notify('Primero carga el archivo JSON y pega el link/ID de tu carpeta de Drive.');
       return;
@@ -288,90 +357,149 @@ export function AdminMediaLibraryCrud() {
         </div>
       </div>
 
-      {/* Asistente interactivo de conexión Google Drive (1-clic JSON + Carpeta) */}
+      {/* Asistente interactivo de conexión Google Drive (Apps Script SIN Google Cloud o JSON) */}
       {showDriveSetup && (
         <form onSubmit={handleSaveDriveConfig} className="p-5 rounded-2xl bg-bg-card border border-primary/40 space-y-4 shadow-lg">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-text-main flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-primary" /> Asistente de conexión rápida · Google Drive API v3
+                <KeyRound className="w-4 h-4 text-primary" /> Conectar tu carpeta de Google Drive
               </h2>
               <p className="text-[11px] text-text-muted">
-                Carga la llave JSON de Google Cloud y pega el link de tu carpeta compartida para activar las subidas directas.
+                Usa el modo rápido con Google Apps Script (sin Google Cloud ni verificación MFA) o Cuenta de Servicio JSON.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 text-[11px]">
-              <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-bg-elevated border border-border-card text-primary hover:underline inline-flex items-center gap-1">
-                1. Habilitar Drive API <ExternalLink className="w-3 h-3" />
-              </a>
-              <a href="https://console.cloud.google.com/iam-admin/serviceaccounts" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-bg-elevated border border-border-card text-primary hover:underline inline-flex items-center gap-1">
-                2. Crear cuenta JSON <ExternalLink className="w-3 h-3" />
-              </a>
-              <a href="https://drive.google.com/" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-bg-elevated border border-border-card text-primary hover:underline inline-flex items-center gap-1">
-                3. Abrir Google Drive <ExternalLink className="w-3 h-3" />
-              </a>
+            <div className="flex items-center gap-1.5 bg-bg-elevated p-1 rounded-xl border border-border-card text-[11px]">
+              <button
+                type="button"
+                onClick={() => setDriveSetupMode('APPS_SCRIPT')}
+                className={`px-3 py-1 rounded-lg font-medium transition ${driveSetupMode === 'APPS_SCRIPT' ? 'bg-primary text-white' : 'text-text-muted hover:text-text-main'}`}
+              >
+                Rápido (Apps Script · Sin Cloud)
+              </button>
+              <button
+                type="button"
+                onClick={() => setDriveSetupMode('SERVICE_ACCOUNT')}
+                className={`px-3 py-1 rounded-lg font-medium transition ${driveSetupMode === 'SERVICE_ACCOUNT' ? 'bg-primary text-white' : 'text-text-muted hover:text-text-main'}`}
+              >
+                Google Cloud JSON
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <label className="cursor-pointer p-3.5 rounded-xl bg-bg-main border border-dashed border-primary/60 text-xs text-text-main flex items-center gap-2.5 hover:bg-primary/10 transition">
-              <FileJson className="w-5 h-5 text-primary shrink-0" />
-              <div className="min-w-0">
-                <p className="font-semibold truncate">
-                  {driveCfgForm.jsonFileName ? `Cargado: ${driveCfgForm.jsonFileName}` : 'Cargar archivo .json de Google Cloud'}
-                </p>
-                <p className="text-[10px] text-text-muted">Extrae automáticamente client_email y private_key</p>
+          {driveSetupMode === 'APPS_SCRIPT' ? (
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-xl bg-bg-elevated/70 border border-border-card space-y-2 text-[11px] text-text-muted">
+                <p className="font-semibold text-text-main">Conéctalo en 1 minuto (directo desde tu Google Drive, sin entrar a Google Cloud):</p>
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>
+                    Abre{' '}
+                    <a href="https://script.google.com/home/start" target="_blank" rel="noreferrer" className="text-primary font-semibold hover:underline inline-flex items-center gap-0.5">
+                      script.google.com <ExternalLink className="w-3 h-3" />
+                    </a>{' '}
+                    en el mismo navegador donde tienes Drive abierto → haz clic en <strong>Nuevo proyecto</strong>.
+                  </li>
+                  <li>Borra el código de ejemplo, pega el código del botón <strong>Copiar código</strong> y guarda (Ctrl+S).</li>
+                  <li>Pulsa <strong>Implementar → Nueva implementación → Tipo: Aplicación web → Quién tiene acceso: Cualquier persona → Implementar</strong> (acepta permisos de Drive).</li>
+                  <li>Copia la <strong>URL de la aplicación web</strong> (termina en <code>/exec</code>) y pégala abajo.</li>
+                </ol>
               </div>
-              <input type="file" accept=".json,application/json" onChange={handleDriveJsonFile} className="hidden" />
-            </label>
 
-            <div className="space-y-1">
-              <label className="block text-[11px] font-mono text-text-muted">Link o ID de tu carpeta de Google Drive</label>
-              <input
-                required
-                placeholder="https://drive.google.com/drive/folders/1AbCdEfGh..."
-                value={driveCfgForm.folderId}
-                onChange={(e) => setDriveCfgForm({ ...driveCfgForm, folderId: e.target.value })}
-                className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2.5 text-xs text-text-main"
-              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-mono text-text-muted">1. ID o link de tu carpeta de Drive</label>
+                  <input
+                    placeholder="1aNkHEJsVFVYjk_bLKcnA5gDWB6w5p5QP"
+                    value={driveCfgForm.folderId}
+                    onChange={(e) => setDriveCfgForm({ ...driveCfgForm, folderId: e.target.value })}
+                    className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main font-mono"
+                  />
+                </div>
+                <div className="space-y-1 flex flex-col justify-end">
+                  <button
+                    type="button"
+                    onClick={() => { navigator.clipboard?.writeText(buildAppsScriptCode()); notify('Código de Google Apps Script copiado (ya incluye tu carpeta). Pégalo en script.google.com.'); }}
+                    className="w-full px-3.5 py-2 rounded-xl bg-primary/20 border border-primary/40 text-xs font-semibold text-primary hover:bg-primary/30 inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Copiar código para Google Apps Script
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[11px] font-mono text-text-muted">2. Pega aquí la URL de la aplicación web (termina en /exec)</label>
+                <input
+                  required
+                  placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+                  value={driveCfgForm.appsScriptUrl}
+                  onChange={(e) => setDriveCfgForm({ ...driveCfgForm, appsScriptUrl: e.target.value })}
+                  className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2.5 text-xs text-text-main font-mono"
+                />
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <label className="cursor-pointer p-3.5 rounded-xl bg-bg-main border border-dashed border-primary/60 text-xs text-text-main flex items-center gap-2.5 hover:bg-primary/10 transition">
+                  <FileJson className="w-5 h-5 text-primary shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate">
+                      {driveCfgForm.jsonFileName ? `Cargado: ${driveCfgForm.jsonFileName}` : 'Cargar archivo .json de Google Cloud'}
+                    </p>
+                    <p className="text-[10px] text-text-muted">Extrae automáticamente client_email y private_key</p>
+                  </div>
+                  <input type="file" accept=".json,application/json" onChange={handleDriveJsonFile} className="hidden" />
+                </label>
 
-          {driveCfgForm.clientEmail && (
-            <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 text-[11px] space-y-1">
-              <p className="font-semibold text-text-main">
-                Recuerda compartir tu carpeta de Google Drive como <span className="text-primary">Editor</span> con este correo:
-              </p>
-              <div className="flex items-center justify-between gap-2 bg-bg-card px-3 py-1.5 rounded-lg border border-border-card font-mono text-xs text-lavender">
-                <span className="truncate">{driveCfgForm.clientEmail}</span>
-                <button
-                  type="button"
-                  onClick={() => { navigator.clipboard?.writeText(driveCfgForm.clientEmail); notify('Correo de cuenta de servicio copiado.'); }}
-                  className="text-[10px] px-2 py-0.5 rounded bg-primary/20 text-primary shrink-0 inline-flex items-center gap-1"
-                >
-                  <Copy className="w-3 h-3" /> Copiar
-                </button>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-mono text-text-muted">Link o ID de tu carpeta de Google Drive</label>
+                  <input
+                    required
+                    placeholder="https://drive.google.com/drive/folders/1AbCdEfGh..."
+                    value={driveCfgForm.folderId}
+                    onChange={(e) => setDriveCfgForm({ ...driveCfgForm, folderId: e.target.value })}
+                    className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2.5 text-xs text-text-main"
+                  />
+                </div>
+              </div>
+
+              {driveCfgForm.clientEmail && (
+                <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 text-[11px] space-y-1">
+                  <p className="font-semibold text-text-main">
+                    Recuerda compartir tu carpeta de Google Drive como <span className="text-primary">Editor</span> con este correo:
+                  </p>
+                  <div className="flex items-center justify-between gap-2 bg-bg-card px-3 py-1.5 rounded-lg border border-border-card font-mono text-xs text-lavender">
+                    <span className="truncate">{driveCfgForm.clientEmail}</span>
+                    <button
+                      type="button"
+                      onClick={() => { navigator.clipboard?.writeText(driveCfgForm.clientEmail); notify('Correo de cuenta de servicio copiado.'); }}
+                      className="text-[10px] px-2 py-0.5 rounded bg-primary/20 text-primary shrink-0 inline-flex items-center gap-1"
+                    >
+                      <Copy className="w-3 h-3" /> Copiar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  required
+                  placeholder="GOOGLE_DRIVE_CLIENT_EMAIL (se llena al cargar el JSON)"
+                  value={driveCfgForm.clientEmail}
+                  onChange={(e) => setDriveCfgForm({ ...driveCfgForm, clientEmail: e.target.value })}
+                  className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main font-mono"
+                />
+                <input
+                  required
+                  type="password"
+                  placeholder="GOOGLE_DRIVE_PRIVATE_KEY (se llena al cargar el JSON)"
+                  value={driveCfgForm.privateKey}
+                  onChange={(e) => setDriveCfgForm({ ...driveCfgForm, privateKey: e.target.value })}
+                  className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main font-mono"
+                />
               </div>
             </div>
           )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input
-              required
-              placeholder="GOOGLE_DRIVE_CLIENT_EMAIL (se llena al cargar el JSON)"
-              value={driveCfgForm.clientEmail}
-              onChange={(e) => setDriveCfgForm({ ...driveCfgForm, clientEmail: e.target.value })}
-              className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main font-mono"
-            />
-            <input
-              required
-              type="password"
-              placeholder="GOOGLE_DRIVE_PRIVATE_KEY (se llena al cargar el JSON)"
-              value={driveCfgForm.privateKey}
-              onChange={(e) => setDriveCfgForm({ ...driveCfgForm, privateKey: e.target.value })}
-              className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main font-mono"
-            />
-          </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button
@@ -386,7 +514,7 @@ export function AdminMediaLibraryCrud() {
               onClick={handleCopyRailwayVars}
               className="px-3.5 py-2 rounded-xl bg-bg-elevated border border-border-card text-xs text-text-main hover:border-primary inline-flex items-center gap-1.5"
             >
-              <Copy className="w-3.5 h-3.5 text-primary" /> Copiar variables para Railway (Raw Editor)
+              <Copy className="w-3.5 h-3.5 text-primary" /> Copiar variable para Railway (Raw Editor)
             </button>
           </div>
         </form>

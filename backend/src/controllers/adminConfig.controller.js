@@ -20,8 +20,8 @@ async function getDriveStatus(req, res) {
 
 async function saveDriveConfiguration(req, res) {
   try {
-    const { clientEmail, privateKey, folderId } = req.body || {};
-    saveDriveConfig({ clientEmail, privateKey, folderId });
+    const { appsScriptUrl, clientEmail, privateKey, folderId } = req.body || {};
+    saveDriveConfig({ appsScriptUrl, clientEmail, privateKey, folderId });
     const status = await testDriveConnection();
     return res.json({
       success: status.connected,

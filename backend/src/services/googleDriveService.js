@@ -37,13 +37,28 @@ function readStoredDriveCreds() {
   return null;
 }
 
-function saveDriveConfig({ clientEmail, privateKey, folderId }) {
+function saveDriveConfig({ appsScriptUrl, clientEmail, privateKey, folderId }) {
+  const scriptUrl = String(appsScriptUrl || '').trim();
+  if (scriptUrl) {
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(scriptUrl)) {
+      throw new Error('La URL de Google Apps Script debe empezar con https://script.google.com/macros/s/... y terminar en /exec');
+    }
+    const folder = extractFolderId(folderId);
+    fs.mkdirSync(path.dirname(DRIVE_CREDS_PATH), { recursive: true });
+    fs.writeFileSync(
+      DRIVE_CREDS_PATH,
+      JSON.stringify({ mode: 'APPS_SCRIPT', appsScriptUrl: scriptUrl, folderId: folder, updatedAt: new Date().toISOString() }, null, 2),
+      'utf8'
+    );
+    return { mode: 'APPS_SCRIPT', appsScriptUrl: scriptUrl, folderId: folder };
+  }
+
   const email = String(clientEmail || '').trim();
   const key = String(privateKey || '').trim().replace(/\\n/g, '\n');
   const folder = extractFolderId(folderId);
 
   if (!email || !email.includes('@')) {
-    throw new Error('Falta client_email válido de la cuenta de servicio de Google Cloud.');
+    throw new Error('Falta client_email válido de la cuenta de servicio de Google Cloud (o pega una URL de Google Apps Script).');
   }
   if (!key || !key.includes('BEGIN PRIVATE KEY')) {
     throw new Error('Falta private_key válida (debe incluir -----BEGIN PRIVATE KEY-----).');
@@ -55,19 +70,31 @@ function saveDriveConfig({ clientEmail, privateKey, folderId }) {
   fs.mkdirSync(path.dirname(DRIVE_CREDS_PATH), { recursive: true });
   fs.writeFileSync(
     DRIVE_CREDS_PATH,
-    JSON.stringify({ clientEmail: email, privateKey: key, folderId: folder, updatedAt: new Date().toISOString() }, null, 2),
+    JSON.stringify({ mode: 'SERVICE_ACCOUNT', clientEmail: email, privateKey: key, folderId: folder, updatedAt: new Date().toISOString() }, null, 2),
     'utf8'
   );
-  return { clientEmail: email, folderId: folder };
+  return { mode: 'SERVICE_ACCOUNT', clientEmail: email, folderId: folder };
 }
 
 function getDriveConfig() {
+  const envScriptUrl = (process.env.GOOGLE_DRIVE_APPS_SCRIPT_URL || '').trim();
+  if (envScriptUrl) {
+    return {
+      mode: 'APPS_SCRIPT',
+      appsScriptUrl: envScriptUrl,
+      folderId: extractFolderId(process.env.GOOGLE_DRIVE_FOLDER_ID || ''),
+      configured: true,
+      source: 'ENV'
+    };
+  }
+
   const envEmail = (process.env.GOOGLE_DRIVE_CLIENT_EMAIL || '').trim();
   const envKey = (process.env.GOOGLE_DRIVE_PRIVATE_KEY || '').trim().replace(/\\n/g, '\n');
   const envFolder = extractFolderId(process.env.GOOGLE_DRIVE_FOLDER_ID || '');
 
   if (envEmail && envKey && envFolder) {
     return {
+      mode: 'SERVICE_ACCOUNT',
       clientEmail: envEmail,
       privateKey: envKey,
       folderId: envFolder,
@@ -77,8 +104,18 @@ function getDriveConfig() {
   }
 
   const stored = readStoredDriveCreds();
+  if (stored?.appsScriptUrl) {
+    return {
+      mode: 'APPS_SCRIPT',
+      appsScriptUrl: String(stored.appsScriptUrl).trim(),
+      folderId: extractFolderId(stored.folderId || ''),
+      configured: true,
+      source: 'PANEL_CONFIG'
+    };
+  }
   if (stored?.clientEmail && stored?.privateKey && stored?.folderId) {
     return {
+      mode: 'SERVICE_ACCOUNT',
       clientEmail: String(stored.clientEmail).trim(),
       privateKey: String(stored.privateKey).trim().replace(/\\n/g, '\n'),
       folderId: extractFolderId(stored.folderId),
@@ -88,6 +125,8 @@ function getDriveConfig() {
   }
 
   return {
+    mode: 'NONE',
+    appsScriptUrl: '',
     clientEmail: envEmail || stored?.clientEmail || '',
     privateKey: envKey || stored?.privateKey || '',
     folderId: envFolder || stored?.folderId || '',
@@ -156,8 +195,37 @@ async function testDriveConnection() {
     return {
       connected: false,
       configured: false,
-      message: 'Pendiente de configurar GOOGLE_DRIVE_CLIENT_EMAIL, GOOGLE_DRIVE_PRIVATE_KEY y GOOGLE_DRIVE_FOLDER_ID en Railway.'
+      message: 'Haz clic en "Configurar Google Drive" para conectar tu carpeta en 1 minuto (sin Google Cloud).'
     };
+  }
+  if (cfg.mode === 'APPS_SCRIPT') {
+    try {
+      const res = await fetch(cfg.appsScriptUrl, { method: 'GET', redirect: 'follow' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        return {
+          connected: false,
+          configured: true,
+          mode: 'APPS_SCRIPT',
+          message: data.error || `No se pudo validar el puente de Google Drive (HTTP ${res.status}). Verifica que la implementación tenga acceso "Cualquier persona".`
+        };
+      }
+      return {
+        connected: true,
+        configured: true,
+        mode: 'APPS_SCRIPT',
+        folderName: data.folderName || 'safelink',
+        folderId: data.folderId || cfg.folderId,
+        message: `Conectado a tu carpeta "${data.folderName || 'safelink'}" en Google Drive (Apps Script).`
+      };
+    } catch (err) {
+      return {
+        connected: false,
+        configured: true,
+        mode: 'APPS_SCRIPT',
+        message: err.message || 'Error conectando con Google Apps Script.'
+      };
+    }
   }
   try {
     const token = await getAccessToken();
@@ -170,12 +238,14 @@ async function testDriveConnection() {
       return {
         connected: false,
         configured: true,
+        mode: 'SERVICE_ACCOUNT',
         message: data.error?.message || `No se pudo acceder a la carpeta (${res.status}). Verifica que la carpeta esté compartida con ${cfg.clientEmail}.`
       };
     }
     return {
       connected: true,
       configured: true,
+      mode: 'SERVICE_ACCOUNT',
       folderName: data.name,
       folderId: data.id,
       serviceAccount: cfg.clientEmail,
@@ -205,6 +275,33 @@ function buildEmbedUrlFromDriveLink(rawUrl) {
 
 async function uploadFileToDrive({ buffer, fileName, mimeType }) {
   const cfg = getDriveConfig();
+  if (cfg.mode === 'APPS_SCRIPT') {
+    const res = await fetch(cfg.appsScriptUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'upload',
+        fileName,
+        mimeType: mimeType || 'application/octet-stream',
+        base64: buffer.toString('base64')
+      })
+    });
+    const uploaded = await res.json().catch(() => ({}));
+    if (!res.ok || !uploaded.ok || !uploaded.id) {
+      throw new Error(uploaded.error || `Error subiendo archivo a Google Drive vía Apps Script (HTTP ${res.status}).`);
+    }
+    return {
+      driveFileId: uploaded.id,
+      name: uploaded.name || fileName,
+      mimeType: uploaded.mimeType || mimeType,
+      sizeBytes: Number(uploaded.size) || buffer.length,
+      viewUrl: uploaded.viewUrl || `https://drive.google.com/file/d/${uploaded.id}/view`,
+      embedUrl: uploaded.embedUrl || `https://drive.google.com/file/d/${uploaded.id}/preview`,
+      downloadUrl: `https://drive.google.com/uc?export=download&id=${uploaded.id}`
+    };
+  }
+
   const token = await getAccessToken();
   const boundary = `safelink_drive_${Date.now()}`;
 
@@ -258,8 +355,18 @@ async function uploadFileToDrive({ buffer, fileName, mimeType }) {
 }
 
 async function deleteFileFromDrive(driveFileId) {
-  if (!driveFileId || !getDriveConfig().configured) return false;
+  const cfg = getDriveConfig();
+  if (!driveFileId || !cfg.configured) return false;
   try {
+    if (cfg.mode === 'APPS_SCRIPT') {
+      const res = await fetch(cfg.appsScriptUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'delete', fileId: driveFileId })
+      });
+      return res.ok;
+    }
     const token = await getAccessToken();
     const res = await fetch(`${DRIVE_FILES_URL}/${encodeURIComponent(driveFileId)}`, {
       method: 'DELETE',
