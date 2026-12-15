@@ -32,3 +32,8 @@ Thumbs.db
 # Large temporary files
 *.zip
 *.pdf
+
+# Sensitive runtime credentials (never commit)
+drive-credentials.json
+backend/uploads/drive-credentials.json
+backend/uploads/admin-config-state.json

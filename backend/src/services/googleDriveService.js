@@ -7,21 +7,92 @@
  */
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const DRIVE_FILES_URL = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
+const DRIVE_CREDS_PATH = path.join(__dirname, '..', '..', 'uploads', 'drive-credentials.json');
+
+function extractFolderId(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return '';
+  const folderMatch = raw.match(/\/folders\/([a-zA-Z0-9_-]{10,})/);
+  if (folderMatch) return folderMatch[1];
+  const idMatch = raw.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+  if (idMatch) return idMatch[1];
+  return raw;
+}
+
+function readStoredDriveCreds() {
+  try {
+    if (fs.existsSync(DRIVE_CREDS_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(DRIVE_CREDS_PATH, 'utf8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore corrupt local file
+  }
+  return null;
+}
+
+function saveDriveConfig({ clientEmail, privateKey, folderId }) {
+  const email = String(clientEmail || '').trim();
+  const key = String(privateKey || '').trim().replace(/\\n/g, '\n');
+  const folder = extractFolderId(folderId);
+
+  if (!email || !email.includes('@')) {
+    throw new Error('Falta client_email válido de la cuenta de servicio de Google Cloud.');
+  }
+  if (!key || !key.includes('BEGIN PRIVATE KEY')) {
+    throw new Error('Falta private_key válida (debe incluir -----BEGIN PRIVATE KEY-----).');
+  }
+  if (!folder || folder.length < 10) {
+    throw new Error('Falta el ID o enlace válido de la carpeta compartida en Google Drive.');
+  }
+
+  fs.mkdirSync(path.dirname(DRIVE_CREDS_PATH), { recursive: true });
+  fs.writeFileSync(
+    DRIVE_CREDS_PATH,
+    JSON.stringify({ clientEmail: email, privateKey: key, folderId: folder, updatedAt: new Date().toISOString() }, null, 2),
+    'utf8'
+  );
+  return { clientEmail: email, folderId: folder };
+}
 
 function getDriveConfig() {
-  const clientEmail = (process.env.GOOGLE_DRIVE_CLIENT_EMAIL || '').trim();
-  const rawKey = (process.env.GOOGLE_DRIVE_PRIVATE_KEY || '').trim();
-  const privateKey = rawKey.replace(/\\n/g, '\n');
-  const folderId = (process.env.GOOGLE_DRIVE_FOLDER_ID || '').trim();
+  const envEmail = (process.env.GOOGLE_DRIVE_CLIENT_EMAIL || '').trim();
+  const envKey = (process.env.GOOGLE_DRIVE_PRIVATE_KEY || '').trim().replace(/\\n/g, '\n');
+  const envFolder = extractFolderId(process.env.GOOGLE_DRIVE_FOLDER_ID || '');
+
+  if (envEmail && envKey && envFolder) {
+    return {
+      clientEmail: envEmail,
+      privateKey: envKey,
+      folderId: envFolder,
+      configured: true,
+      source: 'ENV'
+    };
+  }
+
+  const stored = readStoredDriveCreds();
+  if (stored?.clientEmail && stored?.privateKey && stored?.folderId) {
+    return {
+      clientEmail: String(stored.clientEmail).trim(),
+      privateKey: String(stored.privateKey).trim().replace(/\\n/g, '\n'),
+      folderId: extractFolderId(stored.folderId),
+      configured: true,
+      source: 'PANEL_CONFIG'
+    };
+  }
+
   return {
-    clientEmail,
-    privateKey,
-    folderId,
-    configured: Boolean(clientEmail && privateKey && folderId)
+    clientEmail: envEmail || stored?.clientEmail || '',
+    privateKey: envKey || stored?.privateKey || '',
+    folderId: envFolder || stored?.folderId || '',
+    configured: false,
+    source: 'NONE'
   };
 }
 
@@ -202,6 +273,8 @@ async function deleteFileFromDrive(driveFileId) {
 
 module.exports = {
   getDriveConfig,
+  saveDriveConfig,
+  extractFolderId,
   testDriveConnection,
   uploadFileToDrive,
   deleteFileFromDrive,

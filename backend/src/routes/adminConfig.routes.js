@@ -19,6 +19,7 @@ router.use(verifyToken, roleGuard(['ROLE_ADMIN']));
 
 // #7 Biblioteca Multimedia + Google Drive
 router.get('/drive/status', ctrl.getDriveStatus);
+router.post('/drive/config', ctrl.saveDriveConfiguration);
 router.get('/media', ctrl.listMedia);
 router.post('/media', mediaUpload.single('file'), ctrl.createMedia);
 router.patch('/media/:id', ctrl.updateMedia);

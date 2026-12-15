@@ -16,6 +16,9 @@ import {
   UserX,
   ExternalLink,
   Plus,
+  KeyRound,
+  Copy,
+  FileJson,
 } from 'lucide-react';
 
 function authHeaders(json = true) {
@@ -54,16 +57,40 @@ export function AdminMediaLibraryCrud() {
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({});
   const [toast, setToast] = useState('');
+  const [showDriveSetup, setShowDriveSetup] = useState(false);
+  const [savingDriveCfg, setSavingDriveCfg] = useState(false);
+  const [driveCfgForm, setDriveCfgForm] = useState({
+    clientEmail: '',
+    privateKey: '',
+    folderId: '',
+    jsonFileName: '',
+  });
 
   const notify = (m) => { setToast(m); setTimeout(() => setToast(''), 4500); };
 
   const loadAll = useCallback(async () => {
-    const [mRes, dRes] = await Promise.all([
-      fetch('/api/admin-config/media', { headers: authHeaders() }).then((r) => r.json()).catch(() => ({})),
-      fetch('/api/admin-config/drive/status', { headers: authHeaders() }).then((r) => r.json()).catch(() => ({})),
-    ]);
-    if (mRes?.success) setItems(mRes.data || []);
-    if (dRes?.success) setDriveStatus(dRes.data || null);
+    try {
+      const [mRes, dRes] = await Promise.all([
+        fetch('/api/admin-config/media', { headers: authHeaders() }).then((r) => r.json()).catch(() => null),
+        fetch('/api/admin-config/drive/status', { headers: authHeaders() }).then((r) => r.json()).catch(() => null),
+      ]);
+      if (mRes?.success) setItems(mRes.data || []);
+      if (dRes?.success && dRes.data) {
+        setDriveStatus(dRes.data);
+      } else {
+        setDriveStatus({
+          connected: false,
+          configured: false,
+          message: dRes?.message || 'Pendiente de configurar credenciales de Google Drive (haz clic en "Configurar Google Drive").',
+        });
+      }
+    } catch {
+      setDriveStatus({
+        connected: false,
+        configured: false,
+        message: 'No se pudo consultar el backend. Verifica que el servidor esté en ejecución.',
+      });
+    }
   }, []);
 
   useEffect(() => { loadAll(); }, [loadAll]);
@@ -72,14 +99,81 @@ export function AdminMediaLibraryCrud() {
     setTestingDrive(true);
     try {
       const res = await fetch('/api/admin-config/drive/status', { headers: authHeaders() });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => null);
+      if (data?.success && data.data) {
         setDriveStatus(data.data);
         notify(data.data.message);
+      } else {
+        notify(data?.message || 'Error consultando el estado de Google Drive.');
       }
     } finally {
       setTestingDrive(false);
     }
+  };
+
+  const handleDriveJsonFile = (e) => {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (!parsed.client_email || !parsed.private_key) {
+          notify('El archivo JSON no contiene client_email y private_key de Google Cloud.');
+          return;
+        }
+        setDriveCfgForm((prev) => ({
+          ...prev,
+          clientEmail: parsed.client_email,
+          privateKey: parsed.private_key,
+          jsonFileName: picked.name,
+        }));
+        notify(`Credenciales leídas de ${picked.name}. Ahora comparte tu carpeta con ${parsed.client_email} y pega el link de la carpeta.`);
+      } catch {
+        notify('Archivo JSON inválido. Selecciona la llave descargada de Google Cloud.');
+      }
+    };
+    reader.readAsText(picked);
+  };
+
+  const handleSaveDriveConfig = async (e) => {
+    e.preventDefault();
+    setSavingDriveCfg(true);
+    try {
+      const res = await fetch('/api/admin-config/drive/config', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          clientEmail: driveCfgForm.clientEmail.trim(),
+          privateKey: driveCfgForm.privateKey.trim(),
+          folderId: driveCfgForm.folderId.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.data) setDriveStatus(data.data);
+      notify(data.message || (res.ok ? 'Google Drive conectado.' : 'Error conectando Google Drive.'));
+      if (data.success && data.data?.connected) {
+        setShowDriveSetup(false);
+      }
+    } finally {
+      setSavingDriveCfg(false);
+    }
+  };
+
+  const handleCopyRailwayVars = () => {
+    if (!driveCfgForm.clientEmail || !driveCfgForm.privateKey || !driveCfgForm.folderId) {
+      notify('Primero carga el archivo JSON y pega el link/ID de tu carpeta de Drive.');
+      return;
+    }
+    const folderClean = (driveCfgForm.folderId.match(/\/folders\/([a-zA-Z0-9_-]{10,})/)?.[1]) || driveCfgForm.folderId.trim();
+    const escapedKey = driveCfgForm.privateKey.trim().replace(/\r?\n/g, '\\n');
+    const block = [
+      `GOOGLE_DRIVE_CLIENT_EMAIL=${driveCfgForm.clientEmail.trim()}`,
+      `GOOGLE_DRIVE_PRIVATE_KEY="${escapedKey}"`,
+      `GOOGLE_DRIVE_FOLDER_ID=${folderClean}`,
+    ].join('\n');
+    navigator.clipboard?.writeText(block);
+    notify('Variables copiadas. Pégalas directo en Railway → Variables → Raw Editor.');
   };
 
   const handleCreate = async (e) => {
@@ -145,9 +239,18 @@ export function AdminMediaLibraryCrud() {
           </h1>
           <p className="text-xs text-text-muted">Sube videos MP4, PDFs e infografías directo a Google Drive o vincula enlaces compartidos para la Academia.</p>
         </div>
-        <button type="button" onClick={handleTestDrive} disabled={testingDrive} className="px-3.5 py-2 rounded-xl bg-bg-card border border-border-card text-xs text-text-main hover:border-primary inline-flex items-center gap-1.5">
-          <RefreshCw className={`w-3.5 h-3.5 ${testingDrive ? 'animate-spin' : ''}`} /> Probar conexión Google Drive
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowDriveSetup((v) => !v)}
+            className="px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-medium hover:opacity-90 inline-flex items-center gap-1.5"
+          >
+            <KeyRound className="w-3.5 h-3.5" /> {showDriveSetup ? 'Ocultar configuración' : 'Configurar Google Drive'}
+          </button>
+          <button type="button" onClick={handleTestDrive} disabled={testingDrive} className="px-3.5 py-2 rounded-xl bg-bg-card border border-border-card text-xs text-text-main hover:border-primary inline-flex items-center gap-1.5">
+            <RefreshCw className={`w-3.5 h-3.5 ${testingDrive ? 'animate-spin' : ''}`} /> Probar conexión Google Drive
+          </button>
+        </div>
       </div>
 
       {/* Estado de conexión a Google Drive */}
@@ -164,15 +267,130 @@ export function AdminMediaLibraryCrud() {
             <p className="font-semibold text-text-main">
               {driveStatus?.connected
                 ? `Google Drive conectado · Carpeta: ${driveStatus.folderName}`
-                : 'Google Drive API pendiente de credenciales en Railway'}
+                : 'Google Drive API pendiente de conexión'}
             </p>
             <p className="text-[11px] text-text-muted">{driveStatus?.message || 'Verificando estado de Google Drive...'}</p>
           </div>
         </div>
-        <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-bg-card border border-border-card text-text-muted">
-          {driveStatus?.connected ? 'DRIVE API v3 ACTIVO' : 'MODO ENLACES / PENDIENTE'}
-        </span>
+        <div className="flex items-center gap-2">
+          {!driveStatus?.connected && (
+            <button
+              type="button"
+              onClick={() => setShowDriveSetup(true)}
+              className="text-[11px] px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-medium hover:bg-amber-500/30 transition"
+            >
+              Conectar ahora
+            </button>
+          )}
+          <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-bg-card border border-border-card text-text-muted">
+            {driveStatus?.connected ? 'DRIVE API v3 ACTIVO' : 'MODO ENLACES / PENDIENTE'}
+          </span>
+        </div>
       </div>
+
+      {/* Asistente interactivo de conexión Google Drive (1-clic JSON + Carpeta) */}
+      {showDriveSetup && (
+        <form onSubmit={handleSaveDriveConfig} className="p-5 rounded-2xl bg-bg-card border border-primary/40 space-y-4 shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-text-main flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-primary" /> Asistente de conexión rápida · Google Drive API v3
+              </h2>
+              <p className="text-[11px] text-text-muted">
+                Carga la llave JSON de Google Cloud y pega el link de tu carpeta compartida para activar las subidas directas.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-bg-elevated border border-border-card text-primary hover:underline inline-flex items-center gap-1">
+                1. Habilitar Drive API <ExternalLink className="w-3 h-3" />
+              </a>
+              <a href="https://console.cloud.google.com/iam-admin/serviceaccounts" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-bg-elevated border border-border-card text-primary hover:underline inline-flex items-center gap-1">
+                2. Crear cuenta JSON <ExternalLink className="w-3 h-3" />
+              </a>
+              <a href="https://drive.google.com/" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-bg-elevated border border-border-card text-primary hover:underline inline-flex items-center gap-1">
+                3. Abrir Google Drive <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <label className="cursor-pointer p-3.5 rounded-xl bg-bg-main border border-dashed border-primary/60 text-xs text-text-main flex items-center gap-2.5 hover:bg-primary/10 transition">
+              <FileJson className="w-5 h-5 text-primary shrink-0" />
+              <div className="min-w-0">
+                <p className="font-semibold truncate">
+                  {driveCfgForm.jsonFileName ? `Cargado: ${driveCfgForm.jsonFileName}` : 'Cargar archivo .json de Google Cloud'}
+                </p>
+                <p className="text-[10px] text-text-muted">Extrae automáticamente client_email y private_key</p>
+              </div>
+              <input type="file" accept=".json,application/json" onChange={handleDriveJsonFile} className="hidden" />
+            </label>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-mono text-text-muted">Link o ID de tu carpeta de Google Drive</label>
+              <input
+                required
+                placeholder="https://drive.google.com/drive/folders/1AbCdEfGh..."
+                value={driveCfgForm.folderId}
+                onChange={(e) => setDriveCfgForm({ ...driveCfgForm, folderId: e.target.value })}
+                className="w-full bg-bg-input border border-border-card rounded-xl px-3 py-2.5 text-xs text-text-main"
+              />
+            </div>
+          </div>
+
+          {driveCfgForm.clientEmail && (
+            <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 text-[11px] space-y-1">
+              <p className="font-semibold text-text-main">
+                Recuerda compartir tu carpeta de Google Drive como <span className="text-primary">Editor</span> con este correo:
+              </p>
+              <div className="flex items-center justify-between gap-2 bg-bg-card px-3 py-1.5 rounded-lg border border-border-card font-mono text-xs text-lavender">
+                <span className="truncate">{driveCfgForm.clientEmail}</span>
+                <button
+                  type="button"
+                  onClick={() => { navigator.clipboard?.writeText(driveCfgForm.clientEmail); notify('Correo de cuenta de servicio copiado.'); }}
+                  className="text-[10px] px-2 py-0.5 rounded bg-primary/20 text-primary shrink-0 inline-flex items-center gap-1"
+                >
+                  <Copy className="w-3 h-3" /> Copiar
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input
+              required
+              placeholder="GOOGLE_DRIVE_CLIENT_EMAIL (se llena al cargar el JSON)"
+              value={driveCfgForm.clientEmail}
+              onChange={(e) => setDriveCfgForm({ ...driveCfgForm, clientEmail: e.target.value })}
+              className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main font-mono"
+            />
+            <input
+              required
+              type="password"
+              placeholder="GOOGLE_DRIVE_PRIVATE_KEY (se llena al cargar el JSON)"
+              value={driveCfgForm.privateKey}
+              onChange={(e) => setDriveCfgForm({ ...driveCfgForm, privateKey: e.target.value })}
+              className="bg-bg-input border border-border-card rounded-xl px-3 py-2 text-xs text-text-main font-mono"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="submit"
+              disabled={savingDriveCfg}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold disabled:opacity-60"
+            >
+              {savingDriveCfg ? 'Verificando y conectando...' : 'Guardar y conectar Google Drive'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyRailwayVars}
+              className="px-3.5 py-2 rounded-xl bg-bg-elevated border border-border-card text-xs text-text-main hover:border-primary inline-flex items-center gap-1.5"
+            >
+              <Copy className="w-3.5 h-3.5 text-primary" /> Copiar variables para Railway (Raw Editor)
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Formulario subir a Drive o vincular URL */}
       <form onSubmit={handleCreate} className="p-5 rounded-2xl bg-bg-card border border-border-card space-y-3">

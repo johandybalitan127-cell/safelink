@@ -6,7 +6,8 @@ const {
   uploadFileToDrive,
   deleteFileFromDrive,
   buildEmbedUrlFromDriveLink,
-  getDriveConfig
+  getDriveConfig,
+  saveDriveConfig
 } = require('../services/googleDriveService');
 
 // ============================================================================
@@ -15,6 +16,26 @@ const {
 async function getDriveStatus(req, res) {
   const status = await testDriveConnection();
   return res.json({ success: true, data: status });
+}
+
+async function saveDriveConfiguration(req, res) {
+  try {
+    const { clientEmail, privateKey, folderId } = req.body || {};
+    saveDriveConfig({ clientEmail, privateKey, folderId });
+    const status = await testDriveConnection();
+    return res.json({
+      success: status.connected,
+      message: status.connected
+        ? `Google Drive conectado correctamente (${status.folderName}).`
+        : status.message,
+      data: status
+    });
+  } catch (err) {
+    return res.status(400).json({
+      success: false,
+      message: err.message || 'No se pudieron guardar las credenciales de Google Drive.'
+    });
+  }
 }
 
 async function listMedia(req, res) {
@@ -336,6 +357,7 @@ async function resolveDeletionRequest(req, res) {
 
 module.exports = {
   getDriveStatus,
+  saveDriveConfiguration,
   listMedia,
   createMedia,
   updateMedia,
